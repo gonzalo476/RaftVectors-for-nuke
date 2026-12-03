@@ -1,0 +1,151 @@
+# RaftVectors — RAFT smart vectors on the GPU for Nuke 17.1
+
+A native C++ node for **Nuke 17.1** that generates Nuke smart vectors
+(`smartvector_f01_v01` … `smartvector_f64_v01`, channels `n_u n_v p_u p_v`) with the
+**RAFT** optical-flow network (Teed & Deng, ECCV 2020).
+
+- Uses the **original** [princeton-vl/RAFT](https://github.com/princeton-vl/RAFT) checkpoints,
+  exported to TorchScript.
+- Runs on the **LibTorch + CUDA that ships with Nuke**, so there is nothing else to install.
+- Built so a **12 GB GPU never freezes**, even on UHD plates (see [GPU memory](docs/gpu-memory.md)).
+- Output follows the **same convention as Nuke's SmartVector node**. It plugs straight into
+  `VectorDistort`, `VectorCornerPin`, etc.
+
+The node outputs **only** the vector layers (rgba is empty/black). Feed the plate to
+VectorDistort through its `src` input.
+
+---
+
+## Why
+
+RAFT builds an all-pairs correlation volume whose size grows with the **square** of the pixel
+count. At 1080p in fp32 that is ~5.6 GB per frame pair, and at UHD it is ~84 GB. When CUDA runs out
+of VRAM, the Windows driver silently spills to system RAM and the render looks frozen.
+The usual workaround is Reformat down → RAFT → scale the vectors back up.
+
+RaftVectors does that internally and adds more on top:
+
+| | |
+|---|---|
+| **process scale** | RAFT runs at a lower resolution; vectors are rescaled (size *and* magnitude) to the input format |
+| **fp16 end to end** | Including the correlation volume: half the VRAM, faster |
+| **Automatic tiling** | A calibrated VRAM model picks the largest tile that fits in 80 % of the *free* VRAM of the GPU it runs on; whole frame if it fits |
+| **OOM retry** | If memory still runs out, the cache is released and the tile size is halved |
+| **Release VRAM** | Optionally returns memory to the driver after every frame (viewer, other GPU nodes) |
+| **SmartVector-exact convention** | `n`/`p` and the `f02 … f64` layers match Nuke's SmartVector, so VectorDistort does not drift |
+
+---
+
+## Requirements
+
+| | |
+|---|---|
+| Nuke | **17.1** (tested on 17.1v2). The DLL links against Nuke 17.1's DDImage and LibTorch |
+| OS | Windows 10 / 11, 64-bit |
+| GPU | NVIDIA with CUDA. RTX 20xx and newer run in fp16; GTX 10xx/16xx automatically run in fp32. AMD/Intel/macOS are not supported |
+| Driver | Supports CUDA 12 or newer (driver ≥ 528). The node panel shows the driver's CUDA version |
+| VRAM | 4 GB minimum, 8 GB+ recommended. Less VRAM means smaller tiles (slower, same result) |
+
+No CUDA Toolkit, Python or PyTorch is needed. Every DLL the plugin imports ships with Nuke or Windows.
+
+## Installation
+
+1. Download `RaftVectors-<version>-nuke17.1-win64.zip` from the
+   [Releases](../../releases) page and unzip it anywhere.
+2. Run **`install.bat`**. It:
+   - copies the plugin to `%USERPROFILE%\.nuke\RaftVectors` (or `%HOME%\.nuke` if `HOME` is set,
+     like Nuke does);
+   - adds `nuke.pluginAddPath("./RaftVectors")` to your `.nuke\init.py`, leaving everything else
+     in that file untouched.
+3. Start Nuke and use **Tab ▸ RaftVectors** or **Nodes ▸ Filter ▸ RaftVectors**.
+
+`uninstall.bat` removes it again. For studio setups, put the `RaftVectors` folder on `NUKE_PATH`.
+More details, including troubleshooting, are in [docs/installation.md](docs/installation.md).
+
+> **Paths with accents:** Nuke 17.1 cannot load *any* plugin from a folder with accents or
+> other non-ASCII characters (e.g. `C:\Users\José`). The installer detects this and explains
+> how to use an ASCII folder via `NUKE_PATH`.
+
+## Usage
+
+```
+Read (plate) ──► RaftVectors ──► Write (EXR, 16-bit half, channels: all)
+
+Read (vectors EXR) ──► VectorDistort.vectors
+Read (plate) ──────► VectorDistort.src
+```
+
+- **model**: `sintel` for people, cloth and motion blur (try it first for characters); `things` for general use.
+- **process scale** 0.5 (default) is fast and stable. 1.0 gives more detail, and auto tiling keeps it inside VRAM.
+- **max frame distance**: raise it, together with VectorDistort's *frame distance*, for long warps with less drift.
+- Always pre-render the vectors (the **Create Write node** button sets one up). 16-bit half EXR is enough for vectors.
+
+### Knobs
+
+| Knob | Default | Description |
+|---|---|---|
+| model | things | Checkpoint: `sintel`, `things`, `kitti` (driving), `chairs` (synthetic pre-training only) |
+| input colorspace | linear | RAFT was trained on sRGB; linear input is converted before inference |
+| process scale | 0.5 | Resolution RAFT runs at; vectors are rescaled to the input format |
+| iterations | 12 | Refinement steps (RAFT's default) |
+| half precision | on | fp16: half the VRAM, faster (~0.007 px error). Ignored on pre-Turing GPUs |
+| max frame distance | 1 frame | Also generates `f02 … fKK` like SmartVector. Match it in VectorDistort |
+| auto tile size | on | Largest tile that fits in 80 % of the free VRAM |
+| max tile size / overlap | 1024 / 128 | Manual tiling, in processed pixels |
+| release VRAM after each frame | on | Return cached memory to the driver after every frame |
+| Create Write node | — | Adds an EXR Write with all channels for pre-rendering |
+
+## Results (RTX 3060 12 GB, Nuke 17.1v2)
+
+| Plate | process scale | Tiles | s/frame | Peak VRAM (whole GPU) |
+|---|---|---|---|---|
+| 1024×436 | 1.0 (fp16) | 1 | 0.34 | — |
+| 3840×2160 | 0.5 (fp16) | 1 | 1.84 | — |
+| 3840×2160 | 1.0 (fp16) | 3×2 auto | 5.18 | 5.5 GB (incl. 1.4 GB used by the system) |
+
+Accuracy versus the original PyTorch RAFT is 0.0003 px (fp32) and 0.007 px (fp16), mean error.
+VectorDistort drift is on par with Nuke's SmartVector. Full tables are in
+[docs/smart-vectors.md](docs/smart-vectors.md) and [docs/gpu-memory.md](docs/gpu-memory.md).
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/installation.md](docs/installation.md) | Installing, uninstalling, studio setups, troubleshooting |
+| [docs/smart-vectors.md](docs/smart-vectors.md) | Smart vector convention, `fKK` layers, drift measurements |
+| [docs/gpu-memory.md](docs/gpu-memory.md) | Why RAFT freezes, VRAM model, tiling, other GPUs |
+| [docs/architecture.md](docs/architecture.md) | Source layout, data flow, design decisions |
+| [docs/building.md](docs/building.md) | Building from source, exporting the models, ABI check, releases |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+
+## Building from source (short version)
+
+```powershell
+.\tools\setup_env.ps1              # tools\.venv with torch 2.7.1+cu128 (same as Nuke 17.1)
+.\tools\download_checkpoints.ps1   # original RAFT + checkpoints → models\RAFT_*.pt
+.\build.bat                        # → build\RaftVectors.dll
+.\build.bat install                # → %USERPROFILE%\.nuke\RaftVectors
+```
+
+See [docs/building.md](docs/building.md) for requirements and details.
+
+## Limitations
+
+- NVIDIA CUDA only, GPU 0 only. Windows only (the code is portable; the CMake setup assumes Windows wheels).
+- The binary is specific to Nuke 17.1. Other Nuke versions need a rebuild against their DDImage and LibTorch.
+- With tiling, motion larger than the tile overlap near seams loses accuracy. For large plates,
+  `process scale` 0.5 is usually better than tiles at scale 1.
+- `raft-small` is not supported (lower quality).
+- VRAM calibration was done on an RTX 3060. The model is conservative, and the OOM retry covers the rest.
+
+## License and credits
+
+- RaftVectors source code: [MIT](LICENSE) © RaftVectors contributors.
+- **RAFT** (network design and pretrained weights): Zachary Teed and Jia Deng,
+  *RAFT: Recurrent All-Pairs Field Transforms for Optical Flow*, ECCV 2020.
+  [princeton-vl/RAFT](https://github.com/princeton-vl/RAFT), BSD 3-Clause. The exported `.pt`
+  models are derived from those checkpoints. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Nuke, DDImage and the bundled LibTorch belong to their owners and are **not** included in
+  this repository.
+
+This project is not affiliated with or endorsed by Foundry or the RAFT authors.

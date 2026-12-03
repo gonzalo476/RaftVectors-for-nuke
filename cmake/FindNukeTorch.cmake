@@ -1,0 +1,73 @@
+# FindNukeTorch.cmake
+# ───────────────────────────────────────────────────────────────────────────────
+# Nuke 17.1 ships the *runtime* of LibTorch 2.7.1 + CUDA 12.8 (torch_cpu.dll,
+# torch_cuda.dll, c10.dll, c10_cuda.dll, cudart64_12.dll ...) but not its
+# headers nor its import libraries (.lib).
+#
+# We compile against the headers/import libs of the matching PyTorch wheel
+# (torch==2.7.1+cu128) and, at runtime, the plugin binds to the DLLs already
+# loaded by Nuke. Versions MUST match exactly or symbols will not resolve.
+#
+# Inputs
+#   NUKE_TORCH_ROOT        Path to the wheel's `torch` package directory
+#                          (default: tools/.venv/Lib/site-packages/torch)
+#   NUKE_CUDA_INCLUDE_DIR  Directory containing cuda_runtime_api.h
+#                          (default: nvidia-cuda-runtime-cu12 wheel)
+#   NUKE_CUDA_CRT_INCLUDE_DIR  Directory containing crt/host_defines.h
+#                          (default: nvidia-cuda-nvcc-cu12 wheel, headers only)
+#
+# Output
+#   Imported target  NukeTorch::Torch
+# ───────────────────────────────────────────────────────────────────────────────
+
+set(_default_site_packages "${CMAKE_SOURCE_DIR}/tools/.venv/Lib/site-packages")
+
+set(NUKE_TORCH_ROOT "${_default_site_packages}/torch"
+    CACHE PATH "PyTorch 2.7.1+cu128 package dir (headers + import libs)")
+set(NUKE_CUDA_INCLUDE_DIR "${_default_site_packages}/nvidia/cuda_runtime/include"
+    CACHE PATH "Directory containing cuda_runtime_api.h")
+set(NUKE_CUDA_CRT_INCLUDE_DIR "${_default_site_packages}/nvidia/cuda_nvcc/include"
+    CACHE PATH "Directory containing crt/host_defines.h")
+
+set(_torch_include "${NUKE_TORCH_ROOT}/include")
+set(_torch_libdir  "${NUKE_TORCH_ROOT}/lib")
+
+foreach(_required
+        "${_torch_include}/torch/script.h"
+        "${NUKE_CUDA_INCLUDE_DIR}/cuda_runtime_api.h"
+        "${NUKE_CUDA_CRT_INCLUDE_DIR}/crt/host_defines.h")
+    if(NOT EXISTS "${_required}")
+        message(FATAL_ERROR
+            "NukeTorch: missing ${_required}\n"
+            "Run tools/setup_env.ps1 (installs torch==2.7.1+cu128 in tools/.venv).")
+    endif()
+endforeach()
+
+# Libraries the plugin imports symbols from. torch_cuda / c10_cuda are needed
+# so the CUDA kernels and the CUDA caching allocator are available.
+set(_torch_lib_names c10 c10_cuda torch_cpu torch_cuda)
+
+set(_torch_libs)
+foreach(_name ${_torch_lib_names})
+    find_library(_lib_${_name} NAMES ${_name} PATHS "${_torch_libdir}" NO_DEFAULT_PATH)
+    if(NOT _lib_${_name})
+        message(FATAL_ERROR "NukeTorch: ${_name} import library not found in ${_torch_libdir}")
+    endif()
+    list(APPEND _torch_libs "${_lib_${_name}}")
+endforeach()
+
+add_library(NukeTorch::Torch INTERFACE IMPORTED)
+target_include_directories(NukeTorch::Torch SYSTEM INTERFACE
+    "${_torch_include}"
+    "${_torch_include}/torch/csrc/api/include"
+    "${NUKE_CUDA_INCLUDE_DIR}"
+    "${NUKE_CUDA_CRT_INCLUDE_DIR}")
+target_link_libraries(NukeTorch::Torch INTERFACE ${_torch_libs})
+
+if(MSVC)
+    # Flags required by LibTorch headers on MSVC.
+    target_compile_options(NukeTorch::Torch INTERFACE /permissive- /Zc:__cplusplus /utf-8 /wd4624 /wd4067 /wd4251 /wd4275 /wd4244 /wd4267 /wd4819)
+endif()
+
+message(STATUS "NukeTorch headers : ${_torch_include}")
+message(STATUS "NukeTorch libs    : ${_torch_libs}")

@@ -1,0 +1,82 @@
+RaftVectors {VERSION}  -  smart vectors con RAFT en GPU para Nuke {NUKE}
+==========================================================================
+
+Genera las capas smartvector_fKK_v01 (compatibles con VectorDistort) usando la
+red de optical flow RAFT (Teed & Deng, ECCV 2020) en la GPU, con tiling
+automático según la VRAM libre para que el render no se congele.
+
+(English version: README.txt)
+
+
+REQUISITOS
+----------
+  * Windows 10 / 11 de 64 bits.
+  * Nuke {NUKE} (probado en 17.1v2). No funciona en otras versiones de Nuke:
+    el plugin está compilado contra el DDImage y el LibTorch de Nuke 17.1.
+  * GPU NVIDIA con CUDA:
+      - RTX 20xx / 30xx / 40xx / 50xx, Quadro/RTX A-series: recomendado (fp16).
+      - GTX 10xx / 16xx: funciona en fp32 (más lento, el plugin lo decide solo).
+      - AMD, Intel o Mac: NO soportado.
+  * Driver NVIDIA reciente (CUDA 12 o superior; driver 528 o más nuevo).
+    El panel del nodo muestra la versión CUDA del driver.
+  * VRAM: 4 GB mínimo, 8 GB o más recomendado. Con poca VRAM el nodo usa
+    tiles más pequeños (más lento, mismo resultado).
+
+No hace falta instalar CUDA, Python ni PyTorch: se usan las librerías que
+trae Nuke.
+
+
+INSTALACIÓN
+-----------
+  1. Descomprime el zip en cualquier carpeta.
+  2. Doble clic en install.bat
+     - Copia la carpeta RaftVectors a  %USERPROFILE%\.nuke\RaftVectors
+     - Agrega  nuke.pluginAddPath("./RaftVectors")  a tu .nuke\init.py
+       (lo crea si no existe; no toca el resto de tu init.py).
+  3. Abre Nuke:  Tab > RaftVectors  o  menú Nodes > Filter > RaftVectors.
+
+  Si Nuke estaba abierto, reinícialo para cargar la versión nueva.
+
+  Instalación manual / estudio: copia la carpeta RaftVectors a cualquier
+  ruta y agrégala a NUKE_PATH o con nuke.pluginAddPath("<ruta>").
+
+  Desinstalar: doble clic en uninstall.bat.
+
+  IMPORTANTE - rutas con acentos: Nuke 17.1 no puede cargar plugins desde
+  carpetas con acentos, ñ u otros caracteres no ASCII (limitación de Nuke,
+  falla antes de cargar cualquier plugin). Si tu usuario de Windows tiene
+  acentos (C:\Users\José), el instalador te avisa: copia la carpeta
+  RaftVectors a C:\NukePlugins\RaftVectors y define la variable de entorno
+  NUKE_PATH=C:\NukePlugins\RaftVectors.
+
+
+USO RÁPIDO
+----------
+  Read (plate) -> RaftVectors -> Write (EXR, 16 bit half, canales "all")
+  VectorDistort:  input "vectors" = vectores pre-renderizados,  "src" = plate.
+
+  * model: sintel para personas/ropa, things para uso general.
+  * process scale 0.5 (default): rápido y estable. 1.0 = más detalle,
+    el tiling automático evita quedarse sin VRAM.
+  * max frame distance: súbelo (y el "frame distance" de VectorDistort) para
+    warps largos con menos drift.
+  * Pre-renderiza siempre los vectores a EXR antes de usarlos.
+
+
+PROBLEMAS COMUNES
+-----------------
+  "RaftVectors needs a CUDA GPU: NVIDIA driver too old"  -> actualiza el driver.
+  "RaftVectors needs a CUDA GPU: no NVIDIA CUDA GPU found" -> GPU no NVIDIA.
+  "model file not found"  -> la carpeta models debe estar junto a RaftVectors.dll.
+  "Out of GPU memory"     -> baja process scale o desactiva auto tile size y
+                             baja max tile size; cierra otras apps de GPU.
+  El nodo no aparece      -> revisa que .nuke\init.py tenga la línea de
+                             pluginAddPath y que sea Nuke {NUKE}.
+
+
+LICENCIAS
+---------
+RaftVectors: licencia MIT, ver LICENSE.txt.
+RAFT (diseño de la red y pesos): Copyright (c) 2020, princeton-vl,
+BSD 3-Clause, ver LICENSE_RAFT.txt. Los modelos .pt son exportaciones
+TorchScript de los checkpoints originales de princeton-vl.

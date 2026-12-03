@@ -1,0 +1,15 @@
+# Normalise text files to LF in the repository; Windows scripts keep CRLF on checkout.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+packaging/*.txt text eol=crlf
+
+# Binaries
+*.pt  binary
+*.pth binary
+*.dll binary
+*.lib binary
+*.exr binary
+*.png binary
+*.zip binary
