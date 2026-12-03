@@ -34,7 +34,8 @@ namespace
 
     const SmartVectorLayer &smartVectorLayer(int index)
     {
-        static const auto layers = [] {
+        static const auto layers = []
+        {
             std::vector<SmartVectorLayer> all(RaftVectors::kDistanceCount);
             const char *suffixes[4] = {"n_u", "n_v", "p_u", "p_v"};
             for (int i = 0; i < RaftVectors::kDistanceCount; ++i)
@@ -62,7 +63,8 @@ namespace
 
     const std::string &gpuDetailsText()
     {
-        static const std::string text = [] {
+        static const std::string text = []
+        {
             const auto &d = raft::gpu::deviceInfo();
             if (!d.found)
                 return std::string("CUDA GPU required");
@@ -80,13 +82,6 @@ namespace
         "w = nuke.nodes.Write(inputs=[n], channels='all', file_type='exr')\n"
         "w['compression'].setValue('Zip (1 scanline)')\n"
         "w.setXYpos(n.xpos(), n.ypos() + 80)\n";
-
-    const std::string &versionText()
-    {
-        static const std::string text = std::string("RaftVectors ") + raft::kVersion + "  (Nuke " +
-                                        raft::kBuiltForNuke + ", RAFT BSD-3 (c) 2020 princeton-vl)";
-        return text;
-    }
 
     int positiveModulo(int a, int b) { return ((a % b) + b) % b; }
 } // namespace
@@ -107,16 +102,16 @@ const char *RaftVectors::node_help() const
 {
     static const std::string help =
         std::string("RaftVectors ") + raft::kVersion + "\n\n" +
-           "Generates smart vectors (smartvector_fKK_v01) with the RAFT optical flow network "
-           "(Teed & Deng, ECCV 2020) on a CUDA GPU, compatible with VectorDistort.\n\n"
-           "Same convention as Nuke's SmartVector: n = motion from the previous frame, "
-           "p = (minus) motion to the next frame. Layers f02, f04 ... let VectorDistort jump "
-           "several frames at once (set its 'frame distance'), which reduces drift.\n\n"
-           "Memory: RAFT's correlation volume grows with the square of the pixel count. "
-           "'process scale' and automatic tiling keep it inside the free VRAM so the GPU never "
-           "spills into system RAM (which looks like a frozen render).\n\n"
-           "For best performance pre-render the vectors to EXR.\n\n"
-           "RAFT: Copyright (c) 2020, princeton-vl, BSD 3-Clause License.";
+        "Generates smart vectors (smartvector_fKK_v01) with the RAFT optical flow network "
+        "(Teed & Deng, ECCV 2020) on a CUDA GPU, compatible with VectorDistort.\n\n"
+        "Same convention as Nuke's SmartVector: n = motion from the previous frame, "
+        "p = (minus) motion to the next frame. Layers f02, f04 ... let VectorDistort jump "
+        "several frames at once (set its 'frame distance'), which reduces drift.\n\n"
+        "Memory: RAFT's correlation volume grows with the square of the pixel count. "
+        "'process scale' and automatic tiling keep it inside the free VRAM so the GPU never "
+        "spills into system RAM (which looks like a frozen render).\n\n"
+        "For best performance pre-render the vectors to EXR.\n\n"
+        "RAFT: Copyright (c) 2020, princeton-vl, BSD 3-Clause License.";
     return help.c_str();
 }
 
@@ -131,20 +126,20 @@ void RaftVectors::knobs(Knob_Callback f)
     Text_knob(f, "GPU memory:", gpuDetailsText().c_str());
     Divider(f);
 
-    Enumeration_knob(f, &variant_, kVariants, "variant", "model");
+    Enumeration_knob(f, &variant_, kVariants, "variant", "Model");
     Tooltip(f, "RAFT checkpoint.\n"
                "sintel: fine-tuned on Sintel (characters, cloth, motion blur) - try first for people\n"
                "things: general purpose\n"
                "kitti: fine-tuned on driving footage\n"
                "chairs: synthetic pre-training only");
-    Enumeration_knob(f, &inputColorspace_, kColorspaces, "input_colorspace", "input colorspace");
+    Enumeration_knob(f, &inputColorspace_, kColorspaces, "input_colorspace", "Colorspace");
     Tooltip(f, "RAFT was trained on sRGB images. Linear input is converted to sRGB before inference.");
 
-    Float_knob(f, &processScale_, IRange(0.1, 1.0), "process_scale", "process scale");
+    Float_knob(f, &processScale_, IRange(0.1, 1.0), "process_scale", "Process Scale");
     SetFlags(f, Knob::FORCE_RANGE);
     Tooltip(f, "Resolution RAFT runs at. 0.5 = half resolution: 4x less pixels and ~16x less "
                "correlation memory. Vectors are scaled back to the input resolution.");
-    Int_knob(f, &iterations_, IRange(1, 32), "iterations");
+    Int_knob(f, &iterations_, IRange(1, 32), "Iterations");
     SetFlags(f, Knob::FORCE_RANGE);
     Tooltip(f, "Refinement steps. 12 is RAFT's default; fewer is faster, more rarely helps.");
     Bool_knob(f, &halfPrecision_, "half_precision", "half precision (fp16)");
@@ -152,16 +147,12 @@ void RaftVectors::knobs(Knob_Callback f)
     Tooltip(f, "Runs the network and the correlation volume in fp16: half the VRAM and faster.\n"
                "Ignored (fp32 is used) on GPUs older than Turing / RTX 20xx, where fp16 is slow.");
 
-    BeginClosedGroup(f, "smart_vector_settings", "Smart vector settings");
-    {
-        Enumeration_knob(f, &maxDistanceIndex_, kMaxDistances, "max_frame_distance", "max frame distance");
-        Tooltip(f, "Also computes layers f02, f04 ... up to this distance (like SmartVector's "
-                   "'frame distance'). Set VectorDistort's 'frame distance' to the same value to "
-                   "warp over long ranges with fewer steps and less drift. Default 1 frame = only "
-                   "f01 (fastest). Each extra level adds work only on the frames it is aligned "
-                   "to (about +50% render time for 4).");
-    }
-    EndGroup(f);
+    Enumeration_knob(f, &maxDistanceIndex_, kMaxDistances, "max_frame_distance", "Frame Distance");
+    Tooltip(f, "Also computes layers f02, f04 ... up to this distance (like SmartVector's "
+               "'frame distance'). Set VectorDistort's 'frame distance' to the same value to "
+               "warp over long ranges with fewer steps and less drift. Default 1 frame = only "
+               "f01 (fastest). Each extra level adds work only on the frames it is aligned "
+               "to (about +50% render time for 4).");
 
     BeginClosedGroup(f, "gpu_memory", "GPU memory");
     {
@@ -182,11 +173,8 @@ void RaftVectors::knobs(Knob_Callback f)
     EndGroup(f);
 
     Divider(f);
-    Text_knob(f, "", "For best performance, always pre-render your vectors before using them.");
-    PyScript_knob(f, kCreateWriteScript, "create_write", "Create Write node");
+    PyScript_knob(f, kCreateWriteScript, "create_write", "Export Write");
     SetFlags(f, Knob::STARTLINE);
-    Divider(f);
-    Text_knob(f, "", versionText().c_str());
 }
 
 int RaftVectors::knob_changed(Knob *k)
@@ -403,7 +391,8 @@ raft::VectorFrame RaftVectors::computeVectors()
     auto model = raft::RaftModel::acquire(raft::paths::modelPath(modelFile()), precision);
 
     raft::FlowEstimator estimator(model, flowSettings());
-    result.data = estimator.computeSmartVectors(frames, plan.distances, [this] { return aborted(); });
+    result.data = estimator.computeSmartVectors(frames, plan.distances, [this]
+                                                { return aborted(); });
 
     if (releaseVram_)
         raft::gpu::releaseCachedMemory();
