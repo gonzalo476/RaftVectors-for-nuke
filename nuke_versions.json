@@ -1,0 +1,63 @@
+{
+  "_readme": [
+    "One entry per supported Nuke minor version (14.0 and newer). Read by tools/build.ps1,",
+    "tools/setup_env.ps1, tools/download_checkpoints.ps1 and tools/make_release.ps1.",
+    "torch/cuda/msvcToolset must match the LibTorch, CUDA and MSVC runtime that ship with",
+    "that Nuke (see docs/building.md#nuke-versions). nukeRoot may contain a * wildcard; the",
+    "newest match is used, and the NUKE_ROOT environment variable overrides it.",
+    "installerAppId must never change once released: Windows uses it to upgrade in place.",
+    "release: values filled into the packaged README/LEEME/install scripts (testedOn, minimum driver, GPU notes)."
+  ],
+  "versions": {
+    "14.0": {
+      "nukeRoot": "C:/Program Files/Nuke14.0v*",
+      "torch": "1.12.1",
+      "cuda": "11.1",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11000,
+      "venv": "tools/.venv-torch1.12.1",
+      "python": "C:/Program Files/Nuke14.0v*/python.exe",
+      "pip": [
+        "torch==1.12.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.7.* nvidia-cuda-nvcc-cu11==11.7.*"
+      ],
+      "installerAppId": "{AFA2EE7B-2C40-4464-91B7-588913E9FD8A}",
+      "release": {
+        "testedOn": "14.0v8",
+        "driverCuda": "11.1",
+        "driver": "456",
+        "recommendedGpus": "RTX 20xx / 30xx",
+        "gpuNote": {
+          "en": "RTX 40xx / 50xx: untested. Nuke 14's LibTorch predates these GPUs, so the driver compiles its kernels on the first render (can take several minutes).",
+          "es": "RTX 40xx / 50xx: sin probar. El LibTorch de Nuke 14 es anterior a estas GPUs: el driver compila sus kernels en el primer render (puede tardar varios minutos)."
+        }
+      }
+    },
+    "17.1": {
+      "nukeRoot": "C:/Program Files/Nuke17.1v*",
+      "torch": "2.7.1",
+      "cuda": "12.8",
+      "msvcToolset": "14.44",
+      "cudartDll": "cudart64_12.dll",
+      "minDriverCuda": 12000,
+      "venv": "tools/.venv",
+      "python": "python",
+      "pip": [
+        "torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128",
+        "numpy pillow nvidia-cuda-runtime-cu12==12.8.* nvidia-cuda-nvcc-cu12==12.8.*"
+      ],
+      "installerAppId": "{1F70F6DC-43C0-48CD-BFE2-7718D84054D7}",
+      "release": {
+        "testedOn": "17.1v2",
+        "driverCuda": "12",
+        "driver": "528",
+        "recommendedGpus": "RTX 20xx / 30xx / 40xx / 50xx",
+        "gpuNote": {
+          "en": "",
+          "es": ""
+        }
+      }
+    }
+  }
+}

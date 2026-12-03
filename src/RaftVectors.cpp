@@ -2,6 +2,7 @@
 
 #include "core/Log.h"
 #include "core/PluginPaths.h"
+#include "core/TorchCompat.h"
 #include "core/Version.h"
 #include "gpu/CudaDevice.h"
 #include "inference/RaftModel.h"
@@ -315,7 +316,7 @@ void RaftVectors::renderStripe(ImagePlane &plane)
     {
         vectors = vectorsForThisFrame();
     }
-    catch (const c10::OutOfMemoryError &e)
+    catch (const raft::compat::OutOfMemoryError &e)
     {
         raft::gpu::releaseCachedMemory();
         error("Out of GPU memory. Lower 'process scale' or 'max tile size'. (%s)", e.what_without_backtrace());

@@ -1,4 +1,5 @@
-# RaftVectors — GPU optical-flow (RAFT) node for Nuke 17.1
+# RaftVectors — GPU optical-flow (RAFT) node for Nuke 14.0+
+# Normally configured by tools/build.ps1 -Nuke <version>, which reads nuke_versions.json.
 cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 project(RaftVectors LANGUAGES CXX)
 
@@ -12,14 +13,22 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+# ── Target Nuke version (one build per Nuke minor version) ───────────────────
+set(RAFT_NUKE_VERSION "17.1" CACHE STRING "Nuke minor version this build is for (key in nuke_versions.json)")
+set(RAFT_TORCH_VERSION "2.7.1" CACHE STRING "LibTorch version bundled with that Nuke")
+set(RAFT_CUDART_DLL "cudart64_12.dll" CACHE STRING "CUDA runtime DLL bundled with that Nuke")
+set(RAFT_MIN_DRIVER_CUDA "12000" CACHE STRING "Minimum CUDA version the NVIDIA driver must support (e.g. 12000 = 12.0)")
+set(RAFT_MODELS_DIR "${CMAKE_SOURCE_DIR}/models/torch-${RAFT_TORCH_VERSION}" CACHE PATH "TorchScript models exported with that LibTorch")
+
 # ── Dependencies ─────────────────────────────────────────────────────────────
-set(Nuke_ROOT "C:/Program Files/Nuke17.1v2" CACHE PATH "Nuke installation")
+set(Nuke_ROOT "C:/Program Files/Nuke17.1v2" CACHE PATH "Nuke installation or NDK SDK folder")
 find_package(Nuke REQUIRED)
 find_package(NukeTorch REQUIRED)
 
-if(NOT NUKE_VERSION_MAJOR VERSION_EQUAL 17)
-    message(WARNING "Built for Nuke 17.x (LibTorch 2.7.1). Found Nuke ${NUKE_VERSION_MAJOR}.${NUKE_VERSION_MINOR}.")
+if(NOT "${NUKE_VERSION_MAJOR}.${NUKE_VERSION_MINOR}" STREQUAL RAFT_NUKE_VERSION)
+    message(FATAL_ERROR "Nuke_ROOT is Nuke ${NUKE_VERSION_MAJOR}.${NUKE_VERSION_MINOR} but RAFT_NUKE_VERSION is ${RAFT_NUKE_VERSION}")
 endif()
+message(STATUS "RaftVectors for Nuke ${RAFT_NUKE_VERSION}: LibTorch ${RAFT_TORCH_VERSION}, ${RAFT_CUDART_DLL}")
 
 # ── Plugin ───────────────────────────────────────────────────────────────────
 add_library(RaftVectors MODULE
@@ -36,7 +45,10 @@ add_library(RaftVectors MODULE
 
 target_include_directories(RaftVectors PRIVATE "${CMAKE_SOURCE_DIR}/src" ${NUKE_INCLUDE_DIRS})
 target_link_libraries(RaftVectors PRIVATE ${NUKE_DDIMAGE_LIBRARY} NukeTorch::Torch)
-target_compile_definitions(RaftVectors PRIVATE FN_PLUGIN NOMINMAX _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN)
+target_compile_definitions(RaftVectors PRIVATE FN_PLUGIN NOMINMAX _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN
+    RAFT_NUKE_VERSION="${RAFT_NUKE_VERSION}"
+    RAFT_CUDART_DLL="${RAFT_CUDART_DLL}"
+    RAFT_MIN_DRIVER_CUDA=${RAFT_MIN_DRIVER_CUDA})
 
 # Console messages are for development only; production builds stay silent.
 option(RAFT_VERBOSE_LOG "Print [RaftVectors] diagnostics to the console (dev builds only)" OFF)
@@ -53,7 +65,7 @@ if(MSVC)
 endif()
 
 # ── Install: plugin + models into a NUKE_PATH-ready folder ───────────────────
-set(RAFT_INSTALL_DIR "$ENV{USERPROFILE}/.nuke/RaftVectors" CACHE PATH "Install folder (add to NUKE_PATH)")
+set(RAFT_INSTALL_DIR "${CMAKE_BINARY_DIR}/RaftVectors" CACHE PATH "Install folder (add to NUKE_PATH)")
 install(TARGETS RaftVectors LIBRARY DESTINATION "${RAFT_INSTALL_DIR}")
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/models/" DESTINATION "${RAFT_INSTALL_DIR}/models" FILES_MATCHING PATTERN "*.pt")
+install(DIRECTORY "${RAFT_MODELS_DIR}/" DESTINATION "${RAFT_INSTALL_DIR}/models" FILES_MATCHING PATTERN "*.pt")
 install(FILES "${CMAKE_SOURCE_DIR}/nuke/menu.py" DESTINATION "${RAFT_INSTALL_DIR}")

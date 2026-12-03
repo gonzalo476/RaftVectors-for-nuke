@@ -21,14 +21,16 @@ src/
 └── core/
     ├── FlowCache             Small LRU cache keyed by the Op hash
     ├── PluginPaths           Location of the DLL and models/ (wide, Unicode-safe paths)
-    ├── Version.h             Plugin version (panel, help, release zip name)
+    ├── Version.h             Plugin version and the Nuke version it was built for
+    ├── TorchCompat.h         The few LibTorch API differences between Nuke versions
     └── Log.h                 Debug logging, compiled out of release builds
 cmake/
 ├── FindNuke.cmake            Locates the Nuke NDK (DDImage)
 └── FindNukeTorch.cmake       LibTorch headers/import libs from the pip wheel (see building.md)
 nuke/menu.py                  Adds Nodes ▸ Filter ▸ RaftVectors
 packaging/                    installer/RaftVectors.iss (setup.exe), zip install scripts, readmes
-tools/                        Model export, VRAM benchmark, ABI check, release script
+tools/                        Per-version build, model export, VRAM benchmark, ABI check, release script
+nuke_versions.json            Supported Nuke versions: LibTorch, CUDA, MSVC toolset, installer AppId
 ```
 
 ## Data flow of one frame
@@ -69,13 +71,13 @@ own `src` input.
 instead of one per Op (which would multiply the VRAM). Inference is serialised with a mutex.
 
 **No CUDA toolkit dependency.** `CudaDevice` loads `nvcuda.dll` (driver API) and
-`cudart64_12.dll` (Nuke's runtime) dynamically for device info and free memory. LibTorch's CUDA
+the CUDA runtime of that Nuke (`cudart64_12.dll` in 17.1, `cudart64_110.dll` in 14.0) dynamically for device info and free memory. LibTorch's CUDA
 backend is made available with `LoadLibrary("torch_cuda.dll")`. The plugin only links against
 `c10`, `c10_cuda`, `torch_cpu` and `DDImage`.
 
 **Unicode-safe paths.** The plugin directory comes from `GetModuleFileNameW`, and the model is
 opened with a wide-path `std::ifstream` and passed to `torch::jit::load` as a stream. Note that
-Nuke 17.1 itself cannot load plugins from non-ASCII paths (see [installation.md](installation.md)).
+Nuke itself (14.0 and 17.1 at least) cannot load plugins from non-ASCII paths (see [installation.md](installation.md)).
 
 **Silent release builds.** `raft::log::info` compiles to nothing unless `RAFT_VERBOSE_LOG` is
 defined. `tools/make_release.ps1` refuses to package a DLL that contains log strings.

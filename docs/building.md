@@ -1,92 +1,126 @@
 # Building from source
 
+RaftVectors is built once per supported Nuke minor version. Each Nuke ships its own LibTorch,
+CUDA runtime and MSVC runtime, and the plugin must be compiled against exactly those.
+Everything version-specific lives in **`nuke_versions.json`**, and every script takes `-Nuke <version>`.
+
+## Nuke versions
+
+| Nuke | LibTorch | CUDA | MSVC toolset | Status |
+|---|---|---|---|---|
+| 14.0 | 1.12.1 | 11.1 | 14.29 (VS 2019 v142) | Supported, tested on 14.0v8 |
+| 14.1, 15.0 | 1.12.1 ? | 11.1 ? | 14.29 ? | Not yet: verify against Foundry's list, then add an entry |
+| 15.1, 16.0 | 2.1.1 | 11.8 | 14.29 ? | Not yet: verify, then add an entry |
+| 17.1 | 2.7.1 | 12.8 | 14.44 (VS 2022 v143) | Supported, tested on 17.1v2 |
+
+"?" marks values not yet checked. Nuke 13 and older are not supported. Foundry lists each version's LibTorch/CUDA/compiler on its
+"third-party libraries" pages; check them before adding an entry.
+
+### Adding a Nuke version
+
+1. Add an entry to `nuke_versions.json`. Copy the closest existing one and adjust it.
+   - `torch`, `cuda`, `msvcToolset`, `cudartDll`, `minDriverCuda`: what that Nuke ships.
+   - `pip`: a torch wheel with **the same LibTorch version**. The CUDA flavor of the wheel
+     does not need to match, because only headers and import libraries are used.
+   - `python`: an interpreter that can install that wheel. Old wheels need an old Python;
+     the Python bundled with that Nuke usually works.
+   - `installerAppId`: a **new** GUID. Never reuse or change a released one.
+   - `release`: values for the packaged readmes (tested build, minimum driver, GPU notes).
+2. Then run `setup_env`, `download_checkpoints` and `build` with `-Nuke <version>` (below).
+   Nuke versions with the same LibTorch share `models\torch-<version>\`.
+3. Test it in that Nuke (see [Testing in headless Nuke](#testing-in-headless-nuke)).
+
 ## Requirements
 
 | | |
 |---|---|
-| Nuke | 17.1 installed (default `C:\Program Files\Nuke17.1v2`; override with `-DNuke_ROOT=...`) |
-| Compiler | Visual Studio 2022 or newer with the **MSVC v143 14.44** toolset (see below) |
-| CMake | 3.20+ (the one bundled with Visual Studio works); Ninja (also bundled) |
-| Python | 3.11 or newer, 64-bit (only for the venv with LibTorch headers and the model export) |
+| Nuke | The version you build for, installed (resolved from `nukeRoot`; `NUKE_ROOT` overrides it). An NDK SDK folder is enough to compile, but then the ABI check cannot run |
+| Compiler | Visual Studio 2022 with the MSVC toolset of each Nuke: **v143 14.44** (Nuke 17.1) and/or **v142 14.29** (Nuke 14.0). Install the missing ones from the Visual Studio Installer, under "Individual components" |
+| CMake / Ninja | 3.20+; the ones bundled with Visual Studio work |
+| Python | 64-bit, for the venvs (LibTorch headers and the model export). 3.11+ for Nuke 17.1; Nuke 14.0 uses Nuke 14's own Python 3.9 |
 | git, curl | For `download_checkpoints.ps1` |
 | NVIDIA GPU | Only needed to run and test, not to build |
 
 ### Why the pip wheel?
 
-Nuke ships LibTorch **DLLs** (2.7.1 + CUDA 12.8) but no headers or `.lib` import libraries.
-The `torch==2.7.1+cu128` pip wheel has exactly the same version, with headers and import
-libraries. The plugin is compiled against the wheel, and at runtime it binds to Nuke's DLLs.
-`tools/check_nuke_abi.py` verifies that every imported symbol exists in Nuke's DLLs.
+Nuke ships LibTorch **DLLs** but no headers or `.lib` import libraries. The torch pip wheel with
+the same version has both. The plugin is compiled against the wheel, and at runtime it binds to
+Nuke's DLLs. `tools/check_nuke_abi.py` verifies that every imported symbol exists in Nuke's DLLs.
 
-`FindNukeTorch.cmake` also needs `cuda_runtime` and `crt/host_defines.h` headers. Those come
-from the `nvidia-cuda-runtime-cu12` and `nvidia-cuda-nvcc-cu12` wheels (12.8), so no CUDA
-Toolkit is required.
+`FindNukeTorch.cmake` also needs the `cuda_runtime` and `crt/host_defines.h` headers. Those come
+from the `nvidia-cuda-runtime-cu1x` and `nvidia-cuda-nvcc-cu1x` wheels, so no CUDA Toolkit is needed.
 
-### Why MSVC 14.44?
+LibTorch API differences between versions are isolated in `src/core/TorchCompat.h`.
 
-The plugin uses Nuke's `msvcp140.dll`. Building with a newer toolset than Nuke's runtime
-can import functions that runtime does not have. `build.bat` selects `-vcvars_ver=14.44`. Install
-"MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44)" from the Visual Studio Installer if
-it is missing.
+### Why a specific MSVC toolset?
+
+The plugin uses Nuke's `msvcp140.dll`. Building with a newer toolset than Nuke's runtime can
+import functions that runtime does not have. `tools/build.ps1` selects the toolset from
+`nuke_versions.json` (`-vcvars_ver=<msvcToolset>`).
 
 ## Steps
 
 ```powershell
-# 1. Python venv with torch 2.7.1+cu128 and the CUDA headers (tools\.venv, ~3 GB)
-.\tools\setup_env.ps1
+# 1. Python venv with the matching torch wheel and the CUDA headers (~3 GB)
+#    17.1 -> tools\.venv     14.0 -> tools\.venv-torch1.12.1
+powershell -ExecutionPolicy Bypass -File tools\setup_env.ps1 -Nuke 17.1
 
-# 2. Original RAFT repo + checkpoints (third_party\), exported to models\RAFT_*.pt
-.\tools\download_checkpoints.ps1
+# 2. Original RAFT repo + checkpoints (third_party\), exported with that torch
+#    to models\torch-<torch>\RAFT_*.pt
+powershell -ExecutionPolicy Bypass -File tools\download_checkpoints.ps1 -Nuke 17.1
 
-# 3. Build → build\RaftVectors.dll
-.\build.bat
-
-# 4. Optional: install into %USERPROFILE%\.nuke\RaftVectors
-.\build.bat install
+# 3. Build -> build\nuke17.1\RaftVectors.dll, then the ABI check against that Nuke
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Nuke 17.1
 ```
 
-After `build.bat install`, add the folder to `%USERPROFILE%\.nuke\init.py` once:
+`build.bat [version]` is a shortcut for step 3; it defaults to 17.1.
+`build.ps1 -VerboseLog` builds a development DLL that prints `[RaftVectors] …` messages to the
+console. Never ship that one: `make_release.ps1` refuses it.
 
-```python
-nuke.pluginAddPath("./RaftVectors")
-```
-
-`build.bat install` can run while Nuke is open. The loaded DLL is renamed to `.old` and the new
-one is picked up on the next Nuke start.
+To try a build in Nuke without the installer, add its folder to `NUKE_PATH`. The folder should
+hold `RaftVectors.dll`, `nuke\menu.py` and a `models\` folder. `cmake --install build\nuke17.1`
+assembles it in `build\nuke17.1\RaftVectors`.
 
 ### CMake options
 
+`build.ps1` passes all of these from `nuke_versions.json`. They are listed here for manual builds.
+
 | Option | Default | |
 |---|---|---|
-| `Nuke_ROOT` | `C:/Program Files/Nuke17.1v2` | Nuke installation (NDK headers + `DDImage.lib`) |
+| `Nuke_ROOT` | `C:/Program Files/Nuke17.1v2` | Nuke install or NDK SDK folder (headers + `DDImage.lib`) |
+| `RAFT_NUKE_VERSION` | `17.1` | Must match the Nuke found in `Nuke_ROOT` |
+| `RAFT_TORCH_VERSION` | `2.7.1` | LibTorch of that Nuke; selects `models/torch-<version>` |
+| `RAFT_CUDART_DLL`, `RAFT_MIN_DRIVER_CUDA` | `cudart64_12.dll`, `12000` | CUDA runtime of that Nuke, and the driver it needs |
 | `NUKE_TORCH_ROOT` | `tools/.venv/Lib/site-packages/torch` | LibTorch headers and import libs |
-| `RAFT_VERBOSE_LOG` | `OFF` | Prints `[RaftVectors] …` debug messages to the console. **Never ship it** |
-| `RAFT_INSTALL_DIR` | `%USERPROFILE%/.nuke/RaftVectors` | Target of `cmake --install` |
+| `RAFT_VERBOSE_LOG` | `OFF` | Console debug messages. **Never ship it** |
+| `RAFT_INSTALL_DIR` | `<build>/RaftVectors` | Target of `cmake --install` |
 
 ## Exporting the models manually
 
 ```powershell
 .\tools\.venv\Scripts\python.exe tools\export_raft.py `
     --checkpoint third_party\raft_models_dl\models\raft-sintel.pth `
-    --output models\RAFT_sintel.pt --verify
+    --output models\torch-2.7.1\RAFT_sintel.pt --verify
 ```
 
-`--verify` runs the original RAFT implementation on the demo frames of the repository and
-compares the two flows.
+Use the venv of the target Nuke: a TorchScript file must be exported with a torch version
+that the Nuke's LibTorch can load. `--verify` runs the original RAFT implementation on the
+repository's demo frames and compares the two flows.
 
 ## Checking the ABI
 
 ```powershell
-.\tools\check_abi.bat
+.\tools\check_abi.bat 14.0
 ```
 
-This lists any symbol the DLL imports that Nuke's DLLs do not export. If one is listed, Nuke
-would fail to load the plugin with "The specified procedure could not be found".
+`build.ps1` already runs this after every build. It lists any symbol the DLL imports that Nuke's
+DLLs do not export. If one is listed, Nuke would fail to load the plugin with "The specified
+procedure could not be found".
 
 ## Calibrating the VRAM model
 
 ```powershell
-.\tools\.venv\Scripts\python.exe tools\benchmark_vram.py models\RAFT_things.pt
+.\tools\.venv\Scripts\python.exe tools\benchmark_vram.py models\torch-2.7.1\RAFT_things.pt
 ```
 
 This prints peak memory and time per tile size, in fp16 and fp32. The constants in
@@ -98,28 +132,34 @@ This prints peak memory and time per tile size, in fp16 and fp32. The constants 
 2. Run:
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1
+   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1                 # every supported Nuke installed here
+   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 -Nuke 14.0,17.1
    ```
 
-   This builds a production DLL and fails if it contains console logging. It checks the four
-   models, then writes two assets to `dist\` and prints their SHA256:
-   - `RaftVectors-<version>-nuke17.1-win64-setup.exe` (~76 MB): the installer, built with
+   For each Nuke version, this builds a production DLL and fails if it contains console logging.
+   It checks the four models, then writes two assets to `dist\` and prints their SHA256:
+   - `RaftVectors-<version>-nuke<nuke>-win64-setup.exe` (~76 MB): the installer, built with
      [Inno Setup 6](https://jrsoftware.org/isinfo.php) from `packaging\installer\RaftVectors.iss`.
-     Install Inno Setup or set `ISCC` to its `ISCC.exe`; `-SkipInstaller` builds only the zip;
-   - `RaftVectors-<version>-nuke17.1-win64.zip` (~75 MB): the manual / studio package.
-3. Upload both files to a GitHub Release (models are not stored in git).
+     Install Inno Setup or set `ISCC` to its `ISCC.exe`. `-SkipInstaller` builds only the zips,
+     and `-SkipBuild` repackages the existing DLLs.
+   - `RaftVectors-<version>-nuke<nuke>-win64.zip` (~75 MB): the manual / studio package.
+3. Upload the files to a GitHub Release. Models are not stored in git.
+
+The packaged `install.ps1`, `install.bat`, `README.txt` and `LEEME.txt` are templates. Their
+`{NUKE}`, `{VERSION}`, `{CUDA}`, `{DRIVER}`, `{GPUS}`, `{TESTED_ON}` and `{GPU_NOTE_EN/ES}`
+placeholders are filled from `Version.h` and `nuke_versions.json`.
 
 ### The installer
 
 `packaging/installer/RaftVectors.iss` installs into
 `{commoncf64}\Nuke\<NukeVersion>\plugins\RaftVectors`
-(`C:\Program Files\Common Files\Nuke\17.1\plugins\RaftVectors`). Nuke scans that folder
+(e.g. `C:\Program Files\Common Files\Nuke\14.0\plugins\RaftVectors`). Nuke scans that folder
 recursively at startup (see `plugins\init.py` in the Nuke install and `nuke.pluginInstallLocation()`),
 so the installer never edits `.nuke`. Notes for maintainers:
 
-- **Never change `AppId`.** Windows uses it to upgrade an existing install in place.
-- `NukeVersion` comes from `kBuiltForNuke` in `Version.h`. A build for another Nuke version
-  installs side by side in its own version folder.
+- `make_release.ps1` passes `/DAppVersion /DNukeVersion /DAppGuid /DCudaVersion /DStageDir /DOutputDir`.
+- **One `AppId` per Nuke version** (`installerAppId` in `nuke_versions.json`), so installs for
+  different Nuke versions live side by side and each upgrades in place. Never change a released one.
 - The `[Code]` section handles the running-Nuke cases (renames a loaded DLL, asks to close Nuke
   before uninstalling), the NVIDIA/Nuke checks, and the optional removal of an older `.nuke` install.
 - `/DTestBuild=<folder>` compiles a per-user test installer that installs into `<folder>` without
@@ -129,7 +169,7 @@ so the installer never edits `.nuke`. Notes for maintainers:
 The zip contains:
 
 ```
-RaftVectors-<version>-nuke17.1-win64/
+RaftVectors-<version>-nuke<nuke>-win64/
 ├── install.bat, uninstall.bat, install.ps1
 ├── README.txt            requirements, install, troubleshooting (English)
 ├── LEEME.txt             the same in Spanish
@@ -142,17 +182,28 @@ RaftVectors-<version>-nuke17.1-win64/
 
 ## Testing in headless Nuke
 
-```powershell
-& "C:\Program Files\Nuke17.1v2\Nuke17.1.exe" -t your_test.py
+Render through a `Write` node and compare the EXRs. That is the production path, and it works
+the same in every Nuke version:
+
+```python
+# test.py — run with:  & "C:\Program Files\Nuke14.0v8\Nuke14.0.exe" -t test.py
+import nuke
+read = nuke.nodes.Read(file="C:/frames/plate.####.png", first=16, last=25)
+rv = nuke.createNode("RaftVectors", inpanel=False)
+rv.setInput(0, read)
+w = nuke.nodes.Write(inputs=[rv], file="C:/out/vec.####.exr", file_type="exr", channels="all")
+nuke.execute(w, 16, 25)
 ```
 
-In `-t` mode, sample with `nuke.frame(n)` followed by
-`nuke.sample(node, "smartvector_f01_v01.n_u", x, y, 1, 1)`. When the test needs a clean user
-setup, set `HOME` to an empty ASCII folder; Nuke then reads `<HOME>\.nuke` instead of yours.
+Do not use `nuke.sample()` on the RaftVectors node in `-t` mode. In Nuke 14 it does not
+request the input frames at t±K, so the node sees the current frame everywhere and outputs
+zero vectors. Sampling a `Read` of the rendered EXRs is fine.
 
-## Other Nuke versions / Linux
+Set `HOME` to an empty ASCII folder for a clean user setup: Nuke then reads `<HOME>\.nuke`
+instead of yours. Plugins built for another Nuke version in your own `.nuke` can stop Nuke
+from starting.
 
-To support another Nuke version, install the pip wheel matching that version's LibTorch, set
-`Nuke_ROOT`, rebuild and run the ABI check. The code is portable to Linux: `CudaDevice` and
-`PluginPaths` have `dlopen`/`dladdr` paths. `FindNukeTorch.cmake` currently assumes the
-Windows wheel layout.
+## Linux
+
+The code is portable: `CudaDevice` and `PluginPaths` have `dlopen`/`dladdr` paths.
+`FindNukeTorch.cmake` and the PowerShell scripts currently assume Windows.

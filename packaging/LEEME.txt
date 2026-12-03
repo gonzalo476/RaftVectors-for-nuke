@@ -11,13 +11,15 @@ automático según la VRAM libre para que el render no se congele.
 REQUISITOS
 ----------
   * Windows 10 / 11 de 64 bits.
-  * Nuke {NUKE} (probado en 17.1v2). No funciona en otras versiones de Nuke:
-    el plugin está compilado contra el DDImage y el LibTorch de Nuke 17.1.
+  * Nuke {NUKE} (probado en {TESTED_ON}). No funciona en otras versiones de Nuke:
+    el plugin está compilado contra el DDImage y el LibTorch de Nuke {NUKE}.
+    Cada versión de Nuke tiene su propia descarga de RaftVectors.
   * GPU NVIDIA con CUDA:
-      - RTX 20xx / 30xx / 40xx / 50xx, Quadro/RTX A-series: recomendado (fp16).
+      - {GPUS}, Quadro/RTX A-series: recomendado (fp16).
       - GTX 10xx / 16xx: funciona en fp32 (más lento, el plugin lo decide solo).
+{GPU_NOTE_ES}
       - AMD, Intel o Mac: NO soportado.
-  * Driver NVIDIA reciente (CUDA 12 o superior; driver 528 o más nuevo).
+  * Driver NVIDIA con CUDA {CUDA} o superior (driver {DRIVER} o más nuevo).
     El panel del nodo muestra la versión CUDA del driver.
   * VRAM: 4 GB mínimo, 8 GB o más recomendado. Con poca VRAM el nodo usa
     tiles más pequeños (más lento, mismo resultado).
@@ -48,7 +50,7 @@ INSTALACIÓN
 
   Desinstalar: doble clic en uninstall.bat.
 
-  IMPORTANTE - rutas con acentos: Nuke 17.1 no puede cargar plugins desde
+  IMPORTANTE - rutas con acentos: Nuke no puede cargar plugins desde
   carpetas con acentos, ñ u otros caracteres no ASCII (limitación de Nuke,
   falla antes de cargar cualquier plugin). Si tu usuario de Windows tiene
   acentos (C:\Users\José), el instalador te avisa: copia la carpeta

@@ -1,7 +1,16 @@
 # Downloads the original RAFT repository and checkpoints (princeton-vl/RAFT)
-# and exports every large-model checkpoint to models/RAFT_<variant>.pt.
+# and exports every large-model checkpoint to TorchScript with the torch
+# version of the given Nuke:  models\torch-<torch>\RAFT_<variant>.pt
+#
+#   powershell -ExecutionPolicy Bypass -File tools\download_checkpoints.ps1 -Nuke 17.1
+#
+# Nukes that share a LibTorch version (see nuke_versions.json) share the models.
+param([Parameter(Mandatory = $true)][string]$Nuke)
+
 $ErrorActionPreference = "Stop"
-$root = Split-Path $PSScriptRoot -Parent
+Import-Module (Join-Path $PSScriptRoot "NukeVersions.psm1") -Force
+$p = Get-NukeProfile $Nuke
+$root = Get-RepoRoot
 $third = Join-Path $root "third_party"
 New-Item -ItemType Directory -Force $third | Out-Null
 
@@ -15,7 +24,10 @@ if (-not (Test-Path "$third\raft_models_dl\models\raft-things.pth")) {
     Expand-Archive -Force $zip "$third\raft_models_dl"
 }
 
-$py = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $p.VenvPython)) { throw "Run tools\setup_env.ps1 -Nuke $Nuke first" }
 foreach ($v in "things", "sintel", "kitti", "chairs") {
-    & $py "$PSScriptRoot\export_raft.py" --checkpoint "$third\raft_models_dl\models\raft-$v.pth" --output "$root\models\RAFT_$v.pt"
+    & $p.VenvPython "$PSScriptRoot\export_raft.py" `
+        --checkpoint "$third\raft_models_dl\models\raft-$v.pth" `
+        --output (Join-Path $p.ModelsDir "RAFT_$v.pt")
+    if ($LASTEXITCODE -ne 0) { throw "export of raft-$v failed" }
 }

@@ -1,6 +1,6 @@
-# RaftVectors — RAFT smart vectors on the GPU for Nuke 17.1
+# RaftVectors — RAFT smart vectors on the GPU for Nuke
 
-A native C++ node for **Nuke 17.1** that generates Nuke smart vectors
+A native C++ node for **Nuke 14.0 and 17.1** that generates Nuke smart vectors
 (`smartvector_f01_v01` … `smartvector_f64_v01`, channels `n_u n_v p_u p_v`) with the
 **RAFT** optical-flow network (Teed & Deng, ECCV 2020).
 
@@ -40,17 +40,17 @@ RaftVectors does that internally and adds more on top:
 
 | | |
 |---|---|
-| Nuke | **17.1** (tested on 17.1v2). The DLL links against Nuke 17.1's DDImage and LibTorch |
+| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v2). Each Nuke version has its own download, because the DLL links against that Nuke's DDImage and LibTorch |
 | OS | Windows 10 / 11, 64-bit |
-| GPU | NVIDIA with CUDA. RTX 20xx and newer run in fp16; GTX 10xx/16xx automatically run in fp32. AMD/Intel/macOS are not supported |
-| Driver | Supports CUDA 12 or newer (driver ≥ 528). The node panel shows the driver's CUDA version |
+| GPU | NVIDIA with CUDA. RTX 20xx and newer run in fp16; GTX 10xx/16xx automatically run in fp32. With Nuke 14.0, RTX 40xx/50xx are untested (see [installation](docs/installation.md)). AMD/Intel/macOS are not supported |
+| Driver | Nuke 17.1: supports CUDA 12 or newer (driver ≥ 528). Nuke 14.0: CUDA 11.1 or newer (driver ≥ 456). The node panel shows the driver's CUDA version |
 | VRAM | 4 GB minimum, 8 GB+ recommended. Less VRAM means smaller tiles (slower, same result) |
 
 No CUDA Toolkit, Python or PyTorch is needed. Every DLL the plugin imports ships with Nuke or Windows.
 
 ## Installation
 
-1. Download **`RaftVectors-<version>-nuke17.1-win64-setup.exe`** from the
+1. Download **`RaftVectors-<version>-nuke<your Nuke version>-win64-setup.exe`** from the
    [Releases](../../releases) page.
 2. Run it and accept the administrator prompt.
 3. Start Nuke and use **Tab ▸ RaftVectors** or **Nodes ▸ Filter ▸ RaftVectors**.
@@ -59,8 +59,10 @@ Like KeenTools, the installer puts the plugin in Nuke's third-party plugin folde
 version, which Nuke scans by itself for every user. Nothing in `.nuke` or `init.py` needs to be configured:
 
 ```
-C:\Program Files\Common Files\Nuke\17.1\plugins\RaftVectors
+C:\Program Files\Common Files\Nuke\<14.0 or 17.1>\plugins\RaftVectors
 ```
+
+Installers for different Nuke versions can be installed side by side.
 
 Uninstall it from **Windows Settings ▸ Apps**. For studio setups (shared network folder,
 `NUKE_PATH`), use the `.zip` from the same release.
@@ -121,18 +123,20 @@ VectorDistort drift is on par with Nuke's SmartVector. Full tables are in
 ## Building from source (short version)
 
 ```powershell
-.\tools\setup_env.ps1              # tools\.venv with torch 2.7.1+cu128 (same as Nuke 17.1)
-.\tools\download_checkpoints.ps1   # original RAFT + checkpoints → models\RAFT_*.pt
-.\build.bat                        # → build\RaftVectors.dll
-.\build.bat install                # → %USERPROFILE%\.nuke\RaftVectors
+# One build per Nuke version; everything version-specific is in nuke_versions.json.
+.\tools\setup_env.ps1 -Nuke 17.1              # venv with the torch wheel matching Nuke 17.1's LibTorch
+.\tools\download_checkpoints.ps1 -Nuke 17.1   # original RAFT checkpoints → models\torch-2.7.1\RAFT_*.pt
+.\tools\build.ps1 -Nuke 17.1                  # → build\nuke17.1\RaftVectors.dll (+ ABI check)
+.\tools\make_release.ps1 -Nuke 14.0,17.1      # → dist\: zip + setup.exe per Nuke version
 ```
 
-See [docs/building.md](docs/building.md) for requirements and details.
+See [docs/building.md](docs/building.md) for requirements, adding a Nuke version and details.
 
 ## Limitations
 
 - NVIDIA CUDA only, GPU 0 only. Windows only (the code is portable; the CMake setup assumes Windows wheels).
-- The binary is specific to Nuke 17.1. Other Nuke versions need a rebuild against their DDImage and LibTorch.
+- Each binary is specific to one Nuke version (14.0 or 17.1). Other versions need an entry in
+  `nuke_versions.json` and a rebuild against their DDImage and LibTorch. Nuke 13 and older are not supported.
 - With tiling, motion larger than the tile overlap near seams loses accuracy. For large plates,
   `process scale` 0.5 is usually better than tiles at scale 1.
 - `raft-small` is not supported (lower quality).

@@ -3,7 +3,7 @@
 //
 // Device name / memory / compute capability are read through the CUDA driver
 // (nvcuda.dll) and free memory through the CUDA runtime that ships with Nuke
-// (cudart64_12.dll). Both are loaded dynamically, so no CUDA Toolkit is
+// (RAFT_CUDART_DLL: cudart64_12.dll in Nuke 17, cudart64_110.dll in Nuke 14). Both are loaded dynamically, so no CUDA Toolkit is
 // needed to build or run the plugin.
 
 #include <cstddef>
@@ -28,9 +28,13 @@ namespace raft::gpu
         bool hasFastFp16() const { return ccMajor >= 7; }
     };
 
-    /// Nuke 17.1's LibTorch is built with CUDA 12.x: the NVIDIA driver must
-    /// support at least CUDA 12.0 (driver 528+ on Windows).
-    constexpr int kMinDriverCudaVersion = 12000;
+    /// The NVIDIA driver must support at least the CUDA major version of the
+    /// LibTorch bundled with the target Nuke (from nuke_versions.json), e.g.
+    /// 12000 for Nuke 17.x (CUDA 12.8, driver 528+), 11000 for Nuke 14.0 (CUDA 11.1).
+#ifndef RAFT_MIN_DRIVER_CUDA
+#define RAFT_MIN_DRIVER_CUDA 12000
+#endif
+    constexpr int kMinDriverCudaVersion = RAFT_MIN_DRIVER_CUDA;
 
     /// Queried once, on first use (CUDA device 0).
     const DeviceInfo &deviceInfo();

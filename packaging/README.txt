@@ -11,13 +11,15 @@ automatically from the free VRAM, so renders do not freeze.
 REQUIREMENTS
 ------------
   * Windows 10 / 11, 64-bit.
-  * Nuke {NUKE} (tested on 17.1v2). Other Nuke versions do NOT work: the
-    plugin is built against Nuke 17.1's DDImage and LibTorch.
+  * Nuke {NUKE} (tested on {TESTED_ON}). Other Nuke versions do NOT work: the
+    plugin is built against Nuke {NUKE}'s DDImage and LibTorch. Each Nuke
+    version has its own RaftVectors download.
   * NVIDIA GPU with CUDA:
-      - RTX 20xx / 30xx / 40xx / 50xx, RTX A-series: recommended (fp16).
+      - {GPUS}, RTX A-series: recommended (fp16).
       - GTX 10xx / 16xx: runs in fp32 (slower, chosen automatically).
+{GPU_NOTE_EN}
       - AMD, Intel or Mac: NOT supported.
-  * Recent NVIDIA driver (CUDA 12 or newer, driver 528 or newer).
+  * NVIDIA driver with CUDA {CUDA} or newer (driver {DRIVER} or newer).
     The node panel shows the driver's CUDA version.
   * VRAM: 4 GB minimum, 8 GB or more recommended. With little VRAM the node
     uses smaller tiles (slower, same result).
@@ -47,7 +49,7 @@ INSTALLATION
 
   Uninstall: double-click uninstall.bat.
 
-  IMPORTANT - paths with accents: Nuke 17.1 cannot load plugins from folders
+  IMPORTANT - paths with accents: Nuke cannot load plugins from folders
   with accents, ñ or other non-ASCII characters (a Nuke limitation; it fails
   before loading any plugin). If your Windows user name has accents
   (C:\Users\José), the installer warns you: copy the RaftVectors folder to

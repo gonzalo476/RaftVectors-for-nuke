@@ -249,7 +249,13 @@ def load_original_raft(checkpoint: Path) -> nn.Module:
     args = argparse.Namespace(small=False, mixed_precision=False,
                               alternate_corr=False, dropout=0)
     model = RAFT(args)
-    state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    try:
+        # Safe loading (tensors only), available since torch 1.13.
+        state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    except TypeError:
+        # torch 1.12 (Nuke 14.0): no weights_only. The checkpoints are the
+        # official princeton-vl files downloaded by download_checkpoints.ps1.
+        state = torch.load(checkpoint, map_location="cpu")
     state = {k.removeprefix("module."): v for k, v in state.items()}
     model.load_state_dict(state)
     return model.eval()

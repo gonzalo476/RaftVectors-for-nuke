@@ -1,4 +1,4 @@
-# RaftVectors installer for Nuke 17.1 (Windows).
+# RaftVectors {VERSION} installer for Nuke {NUKE} (Windows).
 #
 #   install.bat              -> installs into <home>\.nuke\RaftVectors and registers it in init.py
 #   uninstall.bat            -> removes it again
@@ -60,11 +60,11 @@ if ($Uninstall) {
     exit 0
 }
 
-# ---- Nuke 17.1 cannot load plugins from folders with accents / non-ASCII ------
+# ---- Nuke cannot load plugins from folders with accents / non-ASCII ------
 # (its own startup script fails to decode such paths, before any plugin loads).
 if ($target -match '[^\x00-\x7F]') {
     Write-Warning "The Nuke folder '$nukeDir' contains accents or non-ASCII characters."
-    Write-Warning "Nuke 17.1 cannot load plugins from such paths (a Nuke limitation)."
+    Write-Warning "Nuke cannot load plugins from such paths (a Nuke limitation)."
     Write-Host ""
     Write-Host "Install it in an ASCII folder instead, for example:"
     Write-Host "  1. Copy the 'RaftVectors' folder to C:\NukePlugins\RaftVectors"
@@ -74,9 +74,9 @@ if ($target -match '[^\x00-\x7F]') {
 }
 
 # ---- Checks (warnings only: the user may know better) -----------------------
-$nukeExe = Get-ChildItem "C:\Program Files\Nuke17.1*\Nuke17.1.exe" -ErrorAction SilentlyContinue
+$nukeExe = Get-ChildItem "C:\Program Files\Nuke{NUKE}v*\Nuke{NUKE}.exe" -ErrorAction SilentlyContinue
 if (-not $nukeExe) {
-    Write-Warning "Nuke 17.1 was not found in C:\Program Files. This build only works in Nuke 17.1."
+    Write-Warning "Nuke {NUKE} was not found in C:\Program Files. This build only works in Nuke {NUKE}."
 }
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 if ($smi) {
@@ -89,7 +89,7 @@ if ($smi) {
 
 # The setup.exe installs for all users into Nuke's Common Files plugin folder.
 # Having both would load two copies; the user should keep only one.
-$systemInstall = Join-Path $env:CommonProgramFiles "Nuke\17.1\plugins\RaftVectors\RaftVectors.dll"
+$systemInstall = Join-Path $env:CommonProgramFiles "Nuke\{NUKE}\plugins\RaftVectors\RaftVectors.dll"
 if (Test-Path -LiteralPath $systemInstall) {
     Write-Warning "RaftVectors is already installed for all users by the setup.exe:"
     Write-Warning "  $systemInstall"

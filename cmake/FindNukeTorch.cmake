@@ -1,20 +1,21 @@
 # FindNukeTorch.cmake
 # ───────────────────────────────────────────────────────────────────────────────
-# Nuke 17.1 ships the *runtime* of LibTorch 2.7.1 + CUDA 12.8 (torch_cpu.dll,
-# torch_cuda.dll, c10.dll, c10_cuda.dll, cudart64_12.dll ...) but not its
-# headers nor its import libraries (.lib).
+# Nuke ships the *runtime* of LibTorch + CUDA (torch_cpu.dll, torch_cuda.dll,
+# c10.dll, c10_cuda.dll, cudart64_*.dll ...) but not its headers nor its import
+# libraries (.lib). E.g. Nuke 17.1 = LibTorch 2.7.1 + CUDA 12.8, Nuke 14.0 =
+# LibTorch 1.12.1 + CUDA 11.1 (nuke_versions.json lists them all).
 #
 # We compile against the headers/import libs of the matching PyTorch wheel
-# (torch==2.7.1+cu128) and, at runtime, the plugin binds to the DLLs already
-# loaded by Nuke. Versions MUST match exactly or symbols will not resolve.
+# and, at runtime, the plugin binds to the DLLs already loaded by Nuke.
+# Versions MUST match or symbols will not resolve (tools/check_nuke_abi.py).
 #
 # Inputs
 #   NUKE_TORCH_ROOT        Path to the wheel's `torch` package directory
 #                          (default: tools/.venv/Lib/site-packages/torch)
 #   NUKE_CUDA_INCLUDE_DIR  Directory containing cuda_runtime_api.h
-#                          (default: nvidia-cuda-runtime-cu12 wheel)
+#                          (default: nvidia-cuda-runtime-cu1x wheel)
 #   NUKE_CUDA_CRT_INCLUDE_DIR  Directory containing crt/host_defines.h
-#                          (default: nvidia-cuda-nvcc-cu12 wheel, headers only)
+#                          (default: nvidia-cuda-nvcc-cu1x wheel, headers only)
 #
 # Output
 #   Imported target  NukeTorch::Torch
@@ -23,7 +24,7 @@
 set(_default_site_packages "${CMAKE_SOURCE_DIR}/tools/.venv/Lib/site-packages")
 
 set(NUKE_TORCH_ROOT "${_default_site_packages}/torch"
-    CACHE PATH "PyTorch 2.7.1+cu128 package dir (headers + import libs)")
+    CACHE PATH "PyTorch package dir (headers + import libs) matching the target Nuke")
 set(NUKE_CUDA_INCLUDE_DIR "${_default_site_packages}/nvidia/cuda_runtime/include"
     CACHE PATH "Directory containing cuda_runtime_api.h")
 set(NUKE_CUDA_CRT_INCLUDE_DIR "${_default_site_packages}/nvidia/cuda_nvcc/include"
@@ -39,7 +40,7 @@ foreach(_required
     if(NOT EXISTS "${_required}")
         message(FATAL_ERROR
             "NukeTorch: missing ${_required}\n"
-            "Run tools/setup_env.ps1 (installs torch==2.7.1+cu128 in tools/.venv).")
+            "Run tools/setup_env.ps1 -Nuke <version> (creates the venv for that Nuke's LibTorch).")
     endif()
 endforeach()
 

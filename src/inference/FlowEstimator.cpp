@@ -1,6 +1,7 @@
 #include "inference/FlowEstimator.h"
 
 #include "core/Log.h"
+#include "core/TorchCompat.h"
 #include "gpu/CudaDevice.h"
 #include "inference/MemoryBudget.h"
 #include "inference/TileGrid.h"
@@ -101,7 +102,7 @@ namespace raft
             {
                 return estimateTiled(from, to, tileSize, aborted);
             }
-            catch (const c10::OutOfMemoryError &)
+            catch (const compat::OutOfMemoryError &)
             {
                 gpu::releaseCachedMemory();
                 const int smaller = std::max(memory::kMinTileSize, tileSize / 2);

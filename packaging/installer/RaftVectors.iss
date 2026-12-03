@@ -11,7 +11,8 @@
 ; machine.
 ;
 ; Built by tools\make_release.ps1, which passes:
-;   /DAppVersion=1.0.0  /DNukeVersion=17.1  /DStageDir=<staged release>  /DOutputDir=<dist>
+;   /DAppVersion=1.0.0  /DNukeVersion=17.1  /DAppGuid=<installerAppId of nuke_versions.json, no braces>  /DCudaVersion=12
+;   /DStageDir=<staged release>  /DOutputDir=<dist>
 ; /DTestBuild=<folder> makes a per-user test installer that installs into <folder>
 ; and skips the running-Nuke check on uninstall (never ship it).
 
@@ -21,16 +22,24 @@
 #ifndef NukeVersion
   #error NukeVersion is not defined
 #endif
+#ifndef AppGuid
+  #error AppGuid is not defined (installerAppId in nuke_versions.json)
+#endif
 #ifndef StageDir
   #error StageDir is not defined
+#endif
+#ifndef CudaVersion
+  #error CudaVersion is not defined (cuda in nuke_versions.json)
 #endif
 #ifndef OutputDir
   #define OutputDir "."
 #endif
 
 [Setup]
-; Never change AppId: Windows uses it to find a previous install to upgrade.
-AppId={{1F70F6DC-43C0-48CD-BFE2-7718D84054D7}
+; One AppId per Nuke version (nuke_versions.json), so the installers for different
+; Nuke versions live side by side. Never change a released one: Windows uses it
+; to find a previous install to upgrade.
+AppId={{{#AppGuid}
 AppName=RaftVectors for Nuke {#NukeVersion}
 AppVersion={#AppVersion}
 AppVerName=RaftVectors {#AppVersion} for Nuke {#NukeVersion}
@@ -71,8 +80,8 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [CustomMessages]
 english.NukeNotFound=Nuke {#NukeVersion} was not found in C:\Program Files.%n%nThis build of RaftVectors only works in Nuke {#NukeVersion}. Install anyway?
 spanish.NukeNotFound=No se encontró Nuke {#NukeVersion} en C:\Program Files.%n%nEsta versión de RaftVectors solo funciona en Nuke {#NukeVersion}. ¿Instalar de todos modos?
-english.NoNvidia=No NVIDIA driver was found (nvcuda.dll).%n%nRaftVectors needs an NVIDIA GPU with a recent driver (CUDA 12 or newer). Install anyway?
-spanish.NoNvidia=No se encontró el driver de NVIDIA (nvcuda.dll).%n%nRaftVectors necesita una GPU NVIDIA con un driver reciente (CUDA 12 o superior). ¿Instalar de todos modos?
+english.NoNvidia=No NVIDIA driver was found (nvcuda.dll).%n%nRaftVectors needs an NVIDIA GPU with a recent driver (CUDA {#CudaVersion} or newer). Install anyway?
+spanish.NoNvidia=No se encontró el driver de NVIDIA (nvcuda.dll).%n%nRaftVectors necesita una GPU NVIDIA con un driver reciente (CUDA {#CudaVersion} o superior). ¿Instalar de todos modos?
 english.RemoveLegacy=Remove the previous RaftVectors install from %1 (and its line in init.py)
 spanish.RemoveLegacy=Quitar la instalación anterior de RaftVectors de %1 (y su línea en init.py)
 english.LegacyGroup=Previous installation:

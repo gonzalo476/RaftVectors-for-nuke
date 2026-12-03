@@ -1,6 +1,7 @@
 #include "gpu/CudaDevice.h"
 
 #include "core/Log.h"
+#include "core/TorchCompat.h"
 
 #include <c10/cuda/CUDACachingAllocator.h>
 #include <torch/cuda.h>
@@ -12,6 +13,13 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#endif
+
+#ifndef RAFT_CUDART_DLL
+#define RAFT_CUDART_DLL "cudart64_12.dll"
+#endif
+#ifndef RAFT_NUKE_VERSION
+#define RAFT_NUKE_VERSION "17.1"
 #endif
 
 namespace raft::gpu
@@ -26,7 +34,7 @@ namespace raft::gpu
             return reinterpret_cast<void *>(GetProcAddress(reinterpret_cast<HMODULE>(lib), name));
         }
         constexpr const char *kDriverLib = "nvcuda.dll";
-        constexpr const char *kRuntimeLib = "cudart64_12.dll";
+        constexpr const char *kRuntimeLib = RAFT_CUDART_DLL; // the one this Nuke ships
         constexpr const char *kTorchCudaLib = "torch_cuda.dll";
 #else
         void *openLibrary(const char *name) { return dlopen(name, RTLD_NOW | RTLD_GLOBAL); }
@@ -109,7 +117,8 @@ namespace raft::gpu
         if (device.driverCudaVersion < kMinDriverCudaVersion)
         {
             error = "NVIDIA driver too old: it supports CUDA " + device.driverCudaText() +
-                    ", Nuke's LibTorch needs CUDA 12 or newer. Update the NVIDIA driver.";
+                    ", Nuke " RAFT_NUKE_VERSION "'s LibTorch needs CUDA " + std::to_string(kMinDriverCudaVersion / 1000) +
+                    " or newer. Update the NVIDIA driver.";
             return false;
         }
         if (!device.found)
@@ -145,9 +154,8 @@ namespace raft::gpu
 
     std::size_t reusableCachedBytes()
     {
-        using c10::CachingAllocator::StatType;
         const auto stats = c10::cuda::CUDACachingAllocator::getDeviceStats(0);
-        const auto idx = static_cast<std::size_t>(StatType::AGGREGATE);
+        const auto idx = compat::kAggregateStat;
         const auto reserved = stats.reserved_bytes[idx].current;
         const auto allocated = stats.allocated_bytes[idx].current;
         return reserved > allocated ? static_cast<std::size_t>(reserved - allocated) : 0;
