@@ -1,5 +1,10 @@
-# Builds a production RaftVectors.dll and packs everything another artist needs
-# into dist\RaftVectors-<version>-nuke<nuke>-win64.zip:
+# Builds a production RaftVectors.dll and produces two release assets in dist\:
+#
+#   RaftVectors-<version>-nuke<nuke>-win64-setup.exe   Installer (recommended). Installs into
+#       C:\Program Files\Common Files\Nuke\<nuke>\plugins\RaftVectors, which Nuke scans by
+#       itself: nothing to configure in .nuke. Needs Inno Setup 6 (packaging\installer).
+#   RaftVectors-<version>-nuke<nuke>-win64.zip         Manual / studio install (NUKE_PATH, or
+#       install.bat into the user's .nuke). Layout:
 #
 #   RaftVectors-1.0.0-nuke17.1-win64\
 #     install.bat / uninstall.bat / install.ps1
@@ -11,9 +16,9 @@
 #       menu.py
 #       models\RAFT_things.pt  RAFT_sintel.pt  RAFT_kitti.pt  RAFT_chairs.pt
 #
-# Usage:  powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 [-SkipBuild]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 [-SkipBuild] [-SkipInstaller]
 
-param([switch]$SkipBuild)
+param([switch]$SkipBuild, [switch]$SkipInstaller)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -87,8 +92,28 @@ try {
     $archive.Dispose()
 }
 
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash
-$sizeMb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
+$assets = @($zip)
+
+# ---- Installer (.exe) ----------------------------------------------------------
+if (-not $SkipInstaller) {
+    $iscc = @($env:ISCC,
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+              "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
+        Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if (-not $iscc) {
+        throw "Inno Setup 6 not found (https://jrsoftware.org, or set ISCC). Use -SkipInstaller to build only the zip."
+    }
+    & $iscc /Q "/DAppVersion=$version" "/DNukeVersion=$nuke" "/DStageDir=$stage" "/DOutputDir=$dist" `
+        (Join-Path $root "packaging\installer\RaftVectors.iss")
+    if ($LASTEXITCODE -ne 0) { throw "installer compilation failed" }
+    $assets += Join-Path $dist "$name-setup.exe"
+}
+
 Write-Host ""
-Write-Host "Release: $zip  ($sizeMb MB)"
-Write-Host "SHA256 : $hash"
+foreach ($asset in $assets) {
+    $hash = (Get-FileHash $asset -Algorithm SHA256).Hash
+    $sizeMb = [math]::Round((Get-Item $asset).Length / 1MB, 1)
+    Write-Host "Release: $asset  ($sizeMb MB)"
+    Write-Host "SHA256 : $hash"
+}

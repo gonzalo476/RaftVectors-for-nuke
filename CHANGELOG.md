@@ -18,4 +18,7 @@ First public release, for Nuke 17.1 on Windows.
 - Panel shows the GPU, VRAM, compute capability, driver CUDA version and plugin version.
 - Automatic fp32 on GPUs without fast fp16 (pre-Turing).
 - Clear errors for a missing/old driver, an unsupported GPU and missing models.
-- Release script, installer/uninstaller and English/Spanish readmes for the release zip.
+- Windows installer (`setup.exe`, Inno Setup, English/Spanish) that installs into Nuke's
+  `Common Files/Nuke/17.1/plugins` folder for all users, with nothing to configure in `.nuke`.
+  It upgrades in place, works while Nuke is open, and offers to remove an older `.nuke` install.
+- Zip package for manual/studio installs with `install.bat`/`uninstall.bat` and English/Spanish readmes.

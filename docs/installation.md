@@ -21,30 +21,82 @@ GPU support in detail:
 Nothing else is needed: no CUDA Toolkit, Python or PyTorch. Every DLL that `RaftVectors.dll`
 imports ships with Nuke (DDImage, LibTorch, CUDA runtime, MSVC runtime) or with Windows.
 
-## Install with the installer
+Each release has two downloads:
 
-1. Download `RaftVectors-<version>-nuke17.1-win64.zip` from the Releases page.
-2. Unzip it anywhere.
-3. Double-click **`install.bat`**.
+| Asset | For |
+|---|---|
+| `RaftVectors-<version>-nuke17.1-win64-setup.exe` | **Artists (recommended).** Installs for every user of the machine; nothing to configure |
+| `RaftVectors-<version>-nuke17.1-win64.zip` | Studios / manual setups (`NUKE_PATH`, shared folders), or machines without admin rights |
 
-The installer:
+## Install with the setup.exe (recommended)
+
+1. Download `RaftVectors-<version>-nuke17.1-win64-setup.exe`.
+2. Run it (English or Spanish) and accept the administrator (UAC) prompt.
+3. Start Nuke and use **Tab ▸ RaftVectors** or **Nodes ▸ Filter ▸ RaftVectors**.
+
+### Where it installs, and why nothing in `.nuke` is touched
+
+Nuke has two kinds of plugin folders:
+
+| Folder | Scanned how | Used by |
+|---|---|---|
+| `%USERPROFILE%\.nuke` (per user) | Only `.nuke` itself; subfolders need `nuke.pluginAddPath` in `init.py` | The `.zip` / `install.bat` |
+| `C:\Program Files\Common Files\Nuke\<version>\plugins` (all users, per Nuke version) | **Recursively**: Nuke's own `plugins\init.py` adds every subfolder of `nuke.pluginInstallLocation()` to the plugin path | The setup.exe, KeenTools |
+
+The setup.exe installs into the second one:
+
+```
+C:\Program Files\Common Files\Nuke\17.1\plugins\RaftVectors\
+├── RaftVectors.dll, menu.py, models\
+├── README.txt, LEEME.txt, LICENSE.txt, LICENSE_RAFT.txt
+└── unins000.exe                (Windows Settings ▸ Apps ▸ RaftVectors … ▸ Uninstall)
+```
+
+Because the folder is per Nuke version (`17.1`), other Nuke versions on the same machine never
+load this build. The path is always ASCII, so it also works for Windows users with accents in
+their name (see below). Writing to `Program Files` is why the installer asks for administrator rights.
+
+The installer also:
+
+- warns if Nuke 17.1 is not found in `C:\Program Files`, or if there is no NVIDIA driver
+  (`nvcuda.dll`), and lets you continue anyway;
+- offers to remove an older per-user install (`.nuke\RaftVectors`, from the zip's `install.bat`)
+  together with its `nuke.pluginAddPath("./RaftVectors")` line in `init.py`. Every other line
+  of `init.py` is kept byte for byte. This avoids loading two copies;
+- can run while Nuke is open: the loaded DLL is renamed to `RaftVectors.dll.old-<timestamp>`
+  (Windows allows renaming a loaded DLL). It is deleted on the next update or uninstall.
+  Restart Nuke to load the new version.
+
+Upgrading is just running a newer setup.exe; it replaces the previous version in place.
+
+Silent install for deployment: `RaftVectors-…-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+(add `/TASKS=removelegacy` to also remove a `.nuke` install).
+
+> The setup.exe is not code-signed, so Windows SmartScreen may say "Windows protected your PC".
+> Click **More info ▸ Run anyway**.
+
+### Uninstall
+
+Use **Windows Settings ▸ Apps ▸ RaftVectors 1.0.0 (Nuke 17.1) ▸ Uninstall**. Close Nuke first:
+the uninstaller asks you to.
+
+## Install with the zip (per user, no admin)
+
+1. Download `RaftVectors-<version>-nuke17.1-win64.zip` and unzip it anywhere.
+2. Double-click **`install.bat`**.
+
+`install.bat`:
 
 - prints the detected GPU and driver, and warns if Nuke 17.1 is not found in `C:\Program Files`;
+- stops if the setup.exe version is already installed (two copies would be loaded);
 - copies the `RaftVectors` folder (DLL, models, `menu.py`) to `<home>\.nuke\RaftVectors`, where
   `<home>` is `%HOME%` if it is set (Nuke uses it) and otherwise `%USERPROFILE%`;
 - creates `<home>\.nuke\init.py` if it does not exist, or appends
-  `nuke.pluginAddPath("./RaftVectors")` to it. Nothing else in that file is touched, and running the
-  installer twice does not add the line twice.
+  `nuke.pluginAddPath("./RaftVectors")` to it. Nothing else in that file is touched, and running it
+  twice does not add the line twice.
 
-If Nuke is open, the loaded `RaftVectors.dll` cannot be overwritten. The installer renames it to
-`RaftVectors.dll.old-<timestamp>` (Windows allows renaming a loaded DLL). Restart Nuke to use the new one.
-
-Then start Nuke and use **Tab ▸ RaftVectors** or **Nodes ▸ Filter ▸ RaftVectors**.
-
-## Uninstall
-
-Double-click **`uninstall.bat`**. It removes `<home>\.nuke\RaftVectors` and only the
-`nuke.pluginAddPath("./RaftVectors")` line from `init.py`.
+If Nuke is open, the loaded DLL is renamed aside just like the setup.exe does.
+`uninstall.bat` removes `<home>\.nuke\RaftVectors` and only that line from `init.py`.
 
 ## Manual / studio installation
 
@@ -74,12 +126,14 @@ non-ASCII characters. For example, its own startup script `_pathsetup.py` fails 
 path for a Windows user named `José`. This happens before any plugin is loaded, so it is a Nuke
 limitation that the plugin cannot work around.
 
-The installer detects this case, stops, and prints instructions. Use an ASCII folder instead:
+The **setup.exe is not affected**: it installs under `C:\Program Files\Common Files`, which is
+always ASCII.
+
+The zip's `install.bat` detects this case, stops, and prints instructions. Either use the
+setup.exe, or use an ASCII folder:
 
 1. Copy the `RaftVectors` folder to e.g. `C:\NukePlugins\RaftVectors`.
 2. Set the Windows environment variable `NUKE_PATH=C:\NukePlugins\RaftVectors`.
-
-Alternatively, set `HOME` to an ASCII folder such as `C:\NukeHome` and run `install.bat` again.
 
 ## Troubleshooting
 
@@ -90,7 +144,7 @@ Alternatively, set `HOME` to an ASCII folder such as `C:\NukeHome` and run `inst
 | `This GPU (sm_XX) is not supported by Nuke's LibTorch build` | The GPU is too old for the CUDA kernels in Nuke's LibTorch |
 | `model file not found: …` | The `models` folder is not next to `RaftVectors.dll` |
 | `Out of GPU memory` | Lower *process scale*, or turn off *auto tile size* and lower *max tile size*; close other GPU apps |
-| The node does not appear in Nuke | Check that `.nuke\init.py` contains the `pluginAddPath` line, that it is Nuke 17.1, and that the path has no accents |
+| The node does not appear in Nuke | Check that it is Nuke 17.1. setup.exe: check that `C:\Program Files\Common Files\Nuke\17.1\plugins\RaftVectors\RaftVectors.dll` exists. zip: check the `pluginAddPath` line in `.nuke\init.py` and that the path has no accents |
 | `Unknown command RaftVectors` | The DLL could not be loaded. Most often this is the wrong Nuke version |
 | Render seems frozen | Should not happen with auto tiling. Check that no other app is filling the VRAM (`nvidia-smi`) |
 

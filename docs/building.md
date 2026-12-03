@@ -102,9 +102,29 @@ This prints peak memory and time per tile size, in fp16 and fp32. The constants 
    ```
 
    This builds a production DLL and fails if it contains console logging. It checks the four
-   models and writes `dist\RaftVectors-<version>-nuke17.1-win64.zip` (~75 MB), then prints its
-   SHA256.
-3. Upload the zip to a GitHub Release (models are not stored in git).
+   models, then writes two assets to `dist\` and prints their SHA256:
+   - `RaftVectors-<version>-nuke17.1-win64-setup.exe` (~76 MB): the installer, built with
+     [Inno Setup 6](https://jrsoftware.org/isinfo.php) from `packaging\installer\RaftVectors.iss`.
+     Install Inno Setup or set `ISCC` to its `ISCC.exe`; `-SkipInstaller` builds only the zip;
+   - `RaftVectors-<version>-nuke17.1-win64.zip` (~75 MB): the manual / studio package.
+3. Upload both files to a GitHub Release (models are not stored in git).
+
+### The installer
+
+`packaging/installer/RaftVectors.iss` installs into
+`{commoncf64}\Nuke\<NukeVersion>\plugins\RaftVectors`
+(`C:\Program Files\Common Files\Nuke\17.1\plugins\RaftVectors`). Nuke scans that folder
+recursively at startup (see `plugins\init.py` in the Nuke install and `nuke.pluginInstallLocation()`),
+so the installer never edits `.nuke`. Notes for maintainers:
+
+- **Never change `AppId`.** Windows uses it to upgrade an existing install in place.
+- `NukeVersion` comes from `kBuiltForNuke` in `Version.h`. A build for another Nuke version
+  installs side by side in its own version folder.
+- The `[Code]` section handles the running-Nuke cases (renames a loaded DLL, asks to close Nuke
+  before uninstalling), the NVIDIA/Nuke checks, and the optional removal of an older `.nuke` install.
+- `/DTestBuild=<folder>` compiles a per-user test installer that installs into `<folder>` without
+  admin rights. Use it to test install, upgrade, legacy cleanup and uninstall without touching
+  `Program Files`, then point `NUKE_PATH` at `<folder>` to load it in headless Nuke.
 
 The zip contains:
 

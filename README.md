@@ -50,21 +50,21 @@ No CUDA Toolkit, Python or PyTorch is needed. Every DLL the plugin imports ships
 
 ## Installation
 
-1. Download `RaftVectors-<version>-nuke17.1-win64.zip` from the
-   [Releases](../../releases) page and unzip it anywhere.
-2. Run **`install.bat`**. It:
-   - copies the plugin to `%USERPROFILE%\.nuke\RaftVectors` (or `%HOME%\.nuke` if `HOME` is set,
-     like Nuke does);
-   - adds `nuke.pluginAddPath("./RaftVectors")` to your `.nuke\init.py`, leaving everything else
-     in that file untouched.
+1. Download **`RaftVectors-<version>-nuke17.1-win64-setup.exe`** from the
+   [Releases](../../releases) page.
+2. Run it and accept the administrator prompt.
 3. Start Nuke and use **Tab ▸ RaftVectors** or **Nodes ▸ Filter ▸ RaftVectors**.
 
-`uninstall.bat` removes it again. For studio setups, put the `RaftVectors` folder on `NUKE_PATH`.
-More details, including troubleshooting, are in [docs/installation.md](docs/installation.md).
+Like KeenTools, the installer puts the plugin in Nuke's third-party plugin folder for this
+version, which Nuke scans by itself for every user. Nothing in `.nuke` or `init.py` needs to be configured:
 
-> **Paths with accents:** Nuke 17.1 cannot load *any* plugin from a folder with accents or
-> other non-ASCII characters (e.g. `C:\Users\José`). The installer detects this and explains
-> how to use an ASCII folder via `NUKE_PATH`.
+```
+C:\Program Files\Common Files\Nuke\17.1\plugins\RaftVectors
+```
+
+Uninstall it from **Windows Settings ▸ Apps**. For studio setups (shared network folder,
+`NUKE_PATH`), use the `.zip` from the same release.
+More details, including troubleshooting, are in [docs/installation.md](docs/installation.md).
 
 ## Usage
 

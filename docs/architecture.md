@@ -27,7 +27,7 @@ cmake/
 ├── FindNuke.cmake            Locates the Nuke NDK (DDImage)
 └── FindNukeTorch.cmake       LibTorch headers/import libs from the pip wheel (see building.md)
 nuke/menu.py                  Adds Nodes ▸ Filter ▸ RaftVectors
-packaging/                    install/uninstall scripts and readmes shipped in the release zip
+packaging/                    installer/RaftVectors.iss (setup.exe), zip install scripts, readmes
 tools/                        Model export, VRAM benchmark, ABI check, release script
 ```
 

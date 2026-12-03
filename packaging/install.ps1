@@ -87,6 +87,16 @@ if ($smi) {
     Write-Warning "nvidia-smi not found: an NVIDIA GPU with a recent driver is required."
 }
 
+# The setup.exe installs for all users into Nuke's Common Files plugin folder.
+# Having both would load two copies; the user should keep only one.
+$systemInstall = Join-Path $env:CommonProgramFiles "Nuke\17.1\plugins\RaftVectors\RaftVectors.dll"
+if (Test-Path -LiteralPath $systemInstall) {
+    Write-Warning "RaftVectors is already installed for all users by the setup.exe:"
+    Write-Warning "  $systemInstall"
+    Write-Warning "Uninstall it from Windows Settings > Apps first, or keep that one instead."
+    exit 3
+}
+
 # ---- Copy the plugin ---------------------------------------------------------
 Write-Host "Installing into $target"
 New-Item -ItemType Directory -Force -Path (Join-Path $target "models") | Out-Null

@@ -28,6 +28,12 @@ trae Nuke.
 
 INSTALACIÓN
 -----------
+  Lo más fácil: usa RaftVectors-<versión>-nuke{NUKE}-win64-setup.exe de la misma
+  release en lugar de este zip. Instala para todos los usuarios en
+  C:\Program Files\Common Files\Nuke\{NUKE}\plugins\RaftVectors y no requiere
+  configurar nada en .nuke. Este zip es para instalación por usuario, manual
+  o de estudio:
+
   1. Descomprime el zip en cualquier carpeta.
   2. Doble clic en install.bat
      - Copia la carpeta RaftVectors a  %USERPROFILE%\.nuke\RaftVectors
