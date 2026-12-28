@@ -49,7 +49,7 @@
       ],
       "installerAppId": "{1F70F6DC-43C0-48CD-BFE2-7718D84054D7}",
       "release": {
-        "testedOn": "17.1v2",
+        "testedOn": "17.1v3",
         "driverCuda": "12",
         "driver": "528",
         "recommendedGpus": "RTX 20xx / 30xx / 40xx / 50xx",

@@ -3,6 +3,7 @@
 #include "core/Log.h"
 #include "core/TorchCompat.h"
 #include "gpu/CudaDevice.h"
+#include "inference/HoleFill.h"
 #include "inference/MemoryBudget.h"
 #include "inference/TileGrid.h"
 
@@ -16,6 +17,10 @@ namespace raft
 {
     namespace
     {
+        // Matte values above this are excluded: low enough to catch soft and
+        // motion-blurred edges, high enough to ignore matte noise.
+        constexpr double kMatteThreshold = 0.1;
+
         torch::Tensor linearToSrgb(const torch::Tensor &x)
         {
             const torch::Tensor c = x.clamp(0.0, 1.0);
@@ -42,7 +47,7 @@ namespace raft
     {
         fullHeight_ = int(frames.current.size(2));
         fullWidth_ = int(frames.current.size(3));
-        const torch::Tensor current = prepareFrame(frames.current);
+        const ProcessedFrame current = prepareFrame(frames.current, frames.currentMatte);
 
         std::vector<torch::Tensor> layers;
         for (int k : distances)
@@ -59,21 +64,31 @@ namespace raft
 
     // Smart vector towards the frame at `offset`: -flow(t -> t+offset) as
     // [2, H, W] CPU in Nuke orientation; zeros if that frame is outside the clip.
-    torch::Tensor FlowEstimator::vectorsTowards(const torch::Tensor &current, const FrameSet &frames, int offset,
+    torch::Tensor FlowEstimator::vectorsTowards(const ProcessedFrame &current, const FrameSet &frames, int offset,
                                                 const AbortCheck &aborted)
     {
         const auto it = frames.neighbours.find(offset);
         if (it == frames.neighbours.end())
             return torch::zeros({2, fullHeight_, fullWidth_});
 
-        const torch::Tensor flow = estimatePair(current, prepareFrame(it->second), aborted);
+        const auto matte = frames.neighbourMattes.find(offset);
+        const ProcessedFrame neighbour =
+            prepareFrame(it->second, matte == frames.neighbourMattes.end() ? torch::Tensor() : matte->second);
+
+        const torch::Tensor flow = estimatePair(current, neighbour, aborted);
         if (!flow.defined())
             return {};
-        return -toNukeFlow(flow);
+        return -toNukeFlow(discardExcluded(flow, current.excluded, neighbour.excluded));
+    }
+
+    FlowEstimator::ProcessedFrame FlowEstimator::prepareFrame(const torch::Tensor &rgb, const torch::Tensor &matte) const
+    {
+        const torch::Tensor image = prepareImage(rgb);
+        return {image, prepareMatte(matte, int(image.size(3)), int(image.size(2)))};
     }
 
     // CPU full-res RGB -> GPU, sRGB, processing resolution, model dtype.
-    torch::Tensor FlowEstimator::prepareFrame(const torch::Tensor &rgb) const
+    torch::Tensor FlowEstimator::prepareImage(const torch::Tensor &rgb) const
     {
         torch::Tensor x = rgb.to(model_->device());
         x = settings_.inputIsLinear ? linearToSrgb(x) : x.clamp(0.0, 1.0);
@@ -87,13 +102,61 @@ namespace raft
         return x.to(model_->dtype()).contiguous();
     }
 
+    // Full-res matte -> [1, 1, height, width] bool GPU at processing resolution,
+    // true = excluded. Undefined if the matte is missing or empty.
+    torch::Tensor FlowEstimator::prepareMatte(const torch::Tensor &matte, int width, int height) const
+    {
+        if (!matte.defined())
+            return {};
+        torch::Tensor x = (matte.to(model_->device()) > kMatteThreshold).to(torch::kFloat32);
+        if (!x.any().item<bool>())
+            return {};
+
+        if (const int64_t r = std::max(settings_.matteDilation, 0); r > 0)
+        {
+            using Pool = F::MaxPool2dFuncOptions;
+            x = F::max_pool2d(x, Pool({1, 2 * r + 1}).stride(1).padding({0, r}));
+            x = F::max_pool2d(x, Pool({2 * r + 1, 1}).stride(1).padding({r, 0}));
+        }
+        // By majority, so that neither side of the matte's edge grows.
+        x = F::adaptive_avg_pool2d(x, F::AdaptiveAvgPool2dFuncOptions({height, width}));
+        return x > 0.5;
+    }
+
+    // Replaces the vectors that cannot be trusted because of the matte with an
+    // interpolation of the ones around them. `flow` goes from the frame of
+    // `excludedNow` to the frame of `excludedThen` (either may be undefined).
+    torch::Tensor FlowEstimator::discardExcluded(const torch::Tensor &flow, const torch::Tensor &excludedNow,
+                                                 const torch::Tensor &excludedThen)
+    {
+        const torch::Tensor filled = excludedNow.defined() ? fillHoles(flow, excludedNow) : flow;
+        if (!excludedThen.defined())
+            return filled;
+
+        // Pixels that land on an excluded pixel: visible now, covered in the other frame.
+        const int64_t h = flow.size(2), w = flow.size(3);
+        const auto options = torch::TensorOptions().device(flow.device()).dtype(flow.dtype());
+        const torch::Tensor x = torch::arange(w, options).view({1, 1, w}) + filled.select(1, 0);
+        const torch::Tensor y = torch::arange(h, options).view({1, h, 1}) + filled.select(1, 1);
+        const torch::Tensor grid = torch::stack({(2.0 * x + 1.0) / double(w) - 1.0,
+                                                 (2.0 * y + 1.0) / double(h) - 1.0}, -1);
+        torch::Tensor hole = F::grid_sample(excludedThen.to(flow.dtype()), grid,
+                                            F::GridSampleFuncOptions()
+                                                .mode(torch::kBilinear)
+                                                .padding_mode(torch::kZeros)
+                                                .align_corners(false)) > 0.0;
+        if (excludedNow.defined())
+            hole = hole.logical_or(excludedNow);
+        return fillHoles(flow, hole);
+    }
+
     // Flow from `from` to `to`, at processing resolution: [1, 2, h, w] float32 GPU.
     // If the GPU runs out of memory the tile size is halved and the pair retried.
-    torch::Tensor FlowEstimator::estimatePair(const torch::Tensor &from, const torch::Tensor &to,
+    torch::Tensor FlowEstimator::estimatePair(const ProcessedFrame &from, const ProcessedFrame &to,
                                               const AbortCheck &aborted)
     {
-        const int width = int(from.size(3));
-        const int height = int(from.size(2));
+        const int width = int(from.image.size(3));
+        const int height = int(from.image.size(2));
         int tileSize = chooseTileSize(width, height);
 
         while (true)
@@ -114,15 +177,15 @@ namespace raft
         }
     }
 
-    torch::Tensor FlowEstimator::estimateTiled(const torch::Tensor &from, const torch::Tensor &to,
+    torch::Tensor FlowEstimator::estimateTiled(const ProcessedFrame &from, const ProcessedFrame &to,
                                                int tileSize, const AbortCheck &aborted)
     {
-        const int width = int(from.size(3));
-        const int height = int(from.size(2));
+        const int width = int(from.image.size(3));
+        const int height = int(from.image.size(2));
         const TileGrid grid(width, height, tileSize, settings_.tileOverlap);
 
         if (grid.tiles().size() == 1)
-            return model_->estimateFlow(from, to, settings_.iterations);
+            return model_->estimateFlow(from.image, to.image, settings_.iterations, from.excluded, to.excluded);
 
         log::info("processing ", width, "x", height, " in ", grid.columns(), "x", grid.rows(),
                   " tiles of up to ", tileSize, " px");
@@ -137,9 +200,14 @@ namespace raft
                 return {};
 
             auto crop = [&](const torch::Tensor &t) {
-                return t.slice(2, tile.y0, tile.y1).slice(3, tile.x0, tile.x1).contiguous();
+                return !t.defined() ? t : t.slice(2, tile.y0, tile.y1).slice(3, tile.x0, tile.x1).contiguous();
             };
-            const torch::Tensor flow = model_->estimateFlow(crop(from), crop(to), settings_.iterations);
+            const torch::Tensor excluded = crop(from.excluded);
+            if (excluded.defined() && excluded.all().item<bool>())
+                continue; // every vector of this tile is replaced later by discardExcluded()
+
+            const torch::Tensor flow = model_->estimateFlow(crop(from.image), crop(to.image), settings_.iterations,
+                                                            excluded, crop(to.excluded));
             const torch::Tensor weight = grid.blendWeights(tile, options);
 
             flowSum.slice(2, tile.y0, tile.y1).slice(3, tile.x0, tile.x1).add_(flow * weight);

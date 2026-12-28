@@ -48,10 +48,12 @@ namespace raft
     }
 
     torch::Tensor RaftModel::estimateFlow(const torch::Tensor &image1, const torch::Tensor &image2,
-                                          int iterations)
+                                          int iterations, const torch::Tensor &exclude1,
+                                          const torch::Tensor &exclude2)
     {
         std::lock_guard<std::mutex> lock(runMutex_);
         c10::InferenceMode inferenceMode;
-        return module_.forward({image1, image2, iterations}).toTensor();
+        const auto optional = [](const torch::Tensor &t) { return t.defined() ? c10::IValue(t) : c10::IValue(); };
+        return module_.forward({image1, image2, iterations, optional(exclude1), optional(exclude2)}).toTensor();
     }
 } // namespace raft

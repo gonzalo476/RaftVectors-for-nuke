@@ -68,6 +68,9 @@ USO RÁPIDO
     el tiling automático evita quedarse sin VRAM.
   * max frame distance: súbelo (y el "frame distance" de VectorDistort) para
     warps largos con menos drift.
+  * matte: para ignorar un objeto que pasa por delante, conecta su matte
+    animado al input "Matte" y elige "Matte Alpha" (blanco = se ignora).
+    Sube "matte dilation" si el matte no cubre todo el objeto.
   * Pre-renderiza siempre los vectores a EXR antes de usarlos.
 
 

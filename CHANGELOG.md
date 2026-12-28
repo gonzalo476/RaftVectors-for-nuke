@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); the version lives in `src/core/Version.h`.
 
+## [1.2.0] - 2026-12-22
+
+### Changed
+- The matte now also works inside RAFT: excluded pixels are never matched and the network does not
+  see them, instead of only replacing their vectors afterwards. Vectors stay clean right up to the
+  edge of the matte, and the *Inverted* options isolate thin, fast objects correctly.
+  Results without a matte are identical to 1.1.0.
+- *matte dilation* defaults to 0 (was 16), because it is no longer needed in most cases.
+- The exported models take two optional exclusion masks. The weights are unchanged, but the 1.2.0
+  DLL needs the 1.2.0 models.
+
+## [1.1.0] - 2026-12-22
+
+### Added
+- Optional *Matte* input and *matte* knob with SmartVector's options (source alpha, matte luminance
+  or alpha, and their inverted versions), to keep objects in front of the subject out of the vectors.
+  Excluded vectors are replaced with a smooth continuation of the ones around them.
+- *matte dilation* knob.
+
+### Fixed
+- `tools/build.ps1` kept using the old Nuke folder after a Nuke update (17.1v2 → 17.1v3).
+
 ## [1.0.0] - 2026-12-02
 
 First public release, for Nuke 14.0 and Nuke 17.1 on Windows (one build per Nuke version).

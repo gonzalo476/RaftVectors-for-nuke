@@ -37,6 +37,7 @@ add_library(RaftVectors MODULE
     src/core/PluginPaths.cpp
     src/gpu/CudaDevice.cpp
     src/inference/FlowEstimator.cpp
+    src/inference/HoleFill.cpp
     src/inference/MemoryBudget.cpp
     src/inference/RaftModel.cpp
     src/inference/TileGrid.cpp

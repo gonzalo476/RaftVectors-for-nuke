@@ -4,28 +4,66 @@ using namespace DD::Image;
 
 namespace raft::nuke
 {
+    namespace
+    {
+        // Renders `box` of `op` as [1, channels.size(), H, W] float32 CPU, top-down.
+        torch::Tensor fetchChannels(Iop &op, const Box &box, const ChannelSet &channels)
+        {
+            const int count = int(channels.size());
+            ImagePlane plane(box, /*packed=*/false, channels, count);
+            op.fetchPlane(plane);
+
+            const int w = box.w();
+            const int h = box.h();
+            torch::Tensor image = torch::empty({1, count, h, w}, torch::kFloat32);
+            float *dst = image.data_ptr<float>();
+
+            for (int c = 0; c < count; ++c)
+            {
+                for (int row = 0; row < h; ++row)
+                {
+                    const int nukeY = box.t() - 1 - row; // top-down -> bottom-up
+                    const float *src = &plane.at(box.x(), nukeY, c);
+                    float *out = dst + (std::int64_t(c) * h + row) * w;
+                    for (int x = 0; x < w; ++x)
+                        out[x] = src[x * plane.colStride()];
+                }
+            }
+            return image;
+        }
+    } // namespace
+
     torch::Tensor fetchRgb(Iop &op, const Box &box)
     {
-        ImagePlane plane(box, /*packed=*/false, Mask_RGB, 3);
-        op.fetchPlane(plane);
+        return fetchChannels(op, box, Mask_RGB);
+    }
 
-        const int w = box.w();
-        const int h = box.h();
-        torch::Tensor rgb = torch::empty({1, 3, h, w}, torch::kFloat32);
-        float *dst = rgb.data_ptr<float>();
+    ChannelSet matteChannels(MatteChannel channel)
+    {
+        return channel == MatteChannel::Alpha ? Mask_Alpha : Mask_RGB;
+    }
 
-        for (int c = 0; c < 3; ++c)
+    torch::Tensor fetchMatte(Iop &op, const Box &box, MatteChannel channel, bool invert)
+    {
+        ChannelSet present = matteChannels(channel);
+        present &= op.info().channels();
+
+        torch::Tensor matte = torch::zeros({1, 1, box.h(), box.w()}, torch::kFloat32);
+        if (!present.empty())
         {
-            for (int row = 0; row < h; ++row)
+            const torch::Tensor image = fetchChannels(op, box, present);
+            int64_t c = 0;
+            foreach (z, present)
             {
-                const int nukeY = box.t() - 1 - row; // top-down -> bottom-up
-                const float *src = &plane.at(box.x(), nukeY, c);
-                float *out = dst + (std::int64_t(c) * h + row) * w;
-                for (int x = 0; x < w; ++x)
-                    out[x] = src[x * plane.colStride()];
+                const double weight = z == Chan_Red     ? 0.2126
+                                      : z == Chan_Green ? 0.7152
+                                      : z == Chan_Blue  ? 0.0722
+                                                        : 1.0; // alpha
+                matte += image.slice(1, c, c + 1) * weight;
+                ++c;
             }
         }
-        return rgb;
+        return invert ? 1.0 - matte : matte;
     }
 
     void fillZero(ImagePlane &plane)

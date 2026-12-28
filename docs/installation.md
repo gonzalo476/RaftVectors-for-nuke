@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v2). Download the build for your Nuke version; others need a rebuild (see [building.md](building.md)) |
+| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v3). Download the build for your Nuke version; others need a rebuild (see [building.md](building.md)) |
 | OS | Windows 10 / 11, 64-bit |
 | GPU | NVIDIA with CUDA (GPU 0 is used) |
 | Driver | Nuke 17.1: supports CUDA 12 or newer (driver 528+). Nuke 14.0: CUDA 11.1 or newer (driver 456+). Latest is recommended |
@@ -78,7 +78,7 @@ Silent install for deployment: `RaftVectors-…-setup.exe /VERYSILENT /SUPPRESSM
 
 ### Uninstall
 
-Use **Windows Settings ▸ Apps ▸ RaftVectors 1.0.0 (Nuke <nuke>) ▸ Uninstall**. Close Nuke first:
+Use **Windows Settings ▸ Apps ▸ RaftVectors <version> (Nuke <nuke>) ▸ Uninstall**. Close Nuke first:
 the uninstaller asks you to.
 
 ## Install with the zip (per user, no admin)

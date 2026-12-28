@@ -25,6 +25,25 @@ namespace
     const char *const kMaxDistances[] = {"1 frame", "2 frames", "4 frames", "8 frames",
                                          "16 frames", "32 frames", "64 frames", nullptr};
 
+    // ── "Matte" menu: same options, in the same order, as Nuke's SmartVector ──
+    struct MatteMode
+    {
+        int input; // -1 = no matte
+        raft::nuke::MatteChannel channel;
+        bool invert;
+    };
+    using raft::nuke::MatteChannel;
+    const char *const kMatteModeNames[] = {"None", "Source Alpha", "Source Inverted Alpha",
+                                           "Matte Luminance", "Matte Inverted Luminance",
+                                           "Matte Alpha", "Matte Inverted Alpha", nullptr};
+    constexpr MatteMode kMatteModes[] = {{-1, MatteChannel::Alpha, false},
+                                         {0, MatteChannel::Alpha, false},
+                                         {0, MatteChannel::Alpha, true},
+                                         {1, MatteChannel::Luminance, false},
+                                         {1, MatteChannel::Luminance, true},
+                                         {1, MatteChannel::Alpha, false},
+                                         {1, MatteChannel::Alpha, true}};
+
     // ── smartvector_fKK_v01 layers ───────────────────────────────────────────
     struct SmartVectorLayer
     {
@@ -108,6 +127,8 @@ const char *RaftVectors::node_help() const
         "Same convention as Nuke's SmartVector: n = motion from the previous frame, "
         "p = (minus) motion to the next frame. Layers f02, f04 ... let VectorDistort jump "
         "several frames at once (set its 'frame distance'), which reduces drift.\n\n"
+        "Matte: excludes areas, such as an object passing in front of the one you need. RAFT "
+        "ignores them and they get a smooth continuation of the motion around them.\n\n"
         "Memory: RAFT's correlation volume grows with the square of the pixel count. "
         "'process scale' and automatic tiling keep it inside the free VRAM so the GPU never "
         "spills into system RAM (which looks like a frozen render).\n\n"
@@ -155,6 +176,19 @@ void RaftVectors::knobs(Knob_Callback f)
                "f01 (fastest). Each extra level adds work only on the frames it is aligned "
                "to (about +50% render time for 4).");
 
+    Enumeration_knob(f, &matteMode_, kMatteModeNames, "matte_channel", "Matte");
+    Tooltip(f, "Areas to keep out of the vectors, for example an object that passes in front of "
+               "the one you are tracking. White = excluded; the 'Inverted' options exclude black, "
+               "so a matte of the object you want keeps only that object.\n"
+               "Excluded areas get the motion of what surrounds them, as if the object was not "
+               "there.\n"
+               "Source: alpha of the Source input. Matte: the Matte input, which must be animated "
+               "like the plate.");
+    Int_knob(f, &matteDilation_, IRange(0, 100), "matte_dilation", "Matte Dilation");
+    Tooltip(f, "Grows the excluded area by this many pixels. Usually not needed: RAFT ignores the "
+               "excluded pixels, so the vectors next to them are clean. Raise it if the matte does "
+               "not cover the whole object, its motion blur or its shadow.");
+
     BeginClosedGroup(f, "gpu_memory", "GPU memory");
     {
         Bool_knob(f, &autoTileSize_, "auto_tile_size", "auto tile size");
@@ -180,16 +214,17 @@ void RaftVectors::knobs(Knob_Callback f)
 
 int RaftVectors::knob_changed(Knob *k)
 {
-    if (k == &Knob::showPanel || k->is("auto_tile_size"))
+    if (k == &Knob::showPanel || k->is("auto_tile_size") || k->is("matte_channel"))
     {
         knob("max_tile_size")->enable(!autoTileSize_);
+        knob("matte_dilation")->enable(matteMode_ != 0);
         return 1;
     }
     return PlanarIop::knob_changed(k);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Inputs: the same input at several frames
+// Inputs: source and matte, each at several frames
 // ─────────────────────────────────────────────────────────────────────────────
 int RaftVectors::slotOffset(int slot)
 {
@@ -205,6 +240,23 @@ int RaftVectors::slotFor(int offset)
         if (slotOffset(slot) == offset)
             return slot;
     return 0;
+}
+
+const char *RaftVectors::input_label(int n, char * /*buffer*/) const
+{
+    return n == kMatteInput ? "Matte" : "Source";
+}
+
+// No default op for the matte, so that a disconnected input is a null one.
+Op *RaftVectors::default_input(int n) const
+{
+    return n == kMatteInput ? nullptr : PlanarIop::default_input(n);
+}
+
+Iop *RaftVectors::matteAt(int offset) const
+{
+    const int n = kMatteModes[matteMode_].input;
+    return n < 0 ? nullptr : input(n, slotFor(offset));
 }
 
 const OutputContext &RaftVectors::inputContext(int /*n*/, int slot, OutputContext &ctx) const
@@ -263,8 +315,12 @@ void RaftVectors::_validate(bool forReal)
     copy_info(); // format, bbox and frame range of the current frame
 
     for (int slot = 0; slot < kFrameSlots; ++slot)
-        if (Iop *in = input(0, slot))
+    {
+        if (Iop *in = input(kSourceInput, slot))
             in->validate(forReal);
+        if (Iop *in = matteAt(slotOffset(slot)))
+            in->validate(forReal);
+    }
 
     // The output stream carries ONLY the smart vectors: rgba and every other
     // input channel are removed (they read as black downstream). The plate
@@ -275,6 +331,9 @@ void RaftVectors::_validate(bool forReal)
 
     if (forReal)
     {
+        if (matteMode_ != 0 && !matteAt(0))
+            error("Matte is set to '%s' but the Matte input is not connected.", kMatteModeNames[matteMode_]);
+
         std::string why;
         if (!raft::gpu::ensureTorchCuda(why))
             error("RaftVectors needs a CUDA GPU: %s", why.c_str());
@@ -288,10 +347,21 @@ void RaftVectors::getRequests(const Box & /*box*/, const ChannelSet &channels, i
     {
         // Optical flow needs whole frames: t and every neighbour this frame uses.
         const Box fullFrame = currentFrame()->info();
-        reqData.request(currentFrame(), fullFrame, Mask_RGB, count);
-        for (int offset : planForThisFrame().offsets)
-            if (Iop *in = frameAt(offset))
-                reqData.request(in, fullFrame, Mask_RGB, count);
+        const ChannelSet matteChannels = raft::nuke::matteChannels(kMatteModes[matteMode_].channel);
+        std::vector<int> offsets = planForThisFrame().offsets;
+        offsets.push_back(0);
+        for (int offset : offsets)
+        {
+            Iop *source = frameAt(offset);
+            Iop *matte = matteAt(offset);
+            ChannelSet sourceChannels = Mask_RGB;
+            if (matte && matte == source)
+                sourceChannels += matteChannels;
+            else if (matte)
+                reqData.request(matte, fullFrame, matteChannels, count);
+            if (source)
+                reqData.request(source, fullFrame, sourceChannels, count);
+        }
     }
 }
 
@@ -380,10 +450,21 @@ raft::VectorFrame RaftVectors::computeVectors()
         return result;
 
     raft::FrameSet frames;
+    const MatteMode &matteMode = kMatteModes[matteMode_];
+    const auto fetchMatte = [&](int offset)
+    {
+        Iop *in = matteAt(offset);
+        return in ? raft::nuke::fetchMatte(*in, box, matteMode.channel, matteMode.invert) : torch::Tensor();
+    };
+
     frames.current = raft::nuke::fetchRgb(*current, box);
+    frames.currentMatte = fetchMatte(0);
     for (int offset : plan.offsets)
         if (Iop *in = frameAt(offset))
+        {
             frames.neighbours[offset] = raft::nuke::fetchRgb(*in, box);
+            frames.neighbourMattes[offset] = fetchMatte(offset);
+        }
     if (aborted())
         return result;
 
@@ -409,6 +490,7 @@ raft::FlowSettings RaftVectors::flowSettings() const
     s.autoTileSize = autoTileSize_;
     s.maxTileSize = maxTileSize_;
     s.tileOverlap = tileOverlap_;
+    s.matteDilation = matteDilation_;
     return s;
 }
 

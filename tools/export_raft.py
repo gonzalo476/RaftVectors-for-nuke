@@ -22,6 +22,12 @@ block) and re-implements only the glue code in a scriptable way:
   * Convex upsampling is applied only after the last iteration (the original
     upsamples every iteration for the training loss; inference only needs
     the last one).
+  * Optional exclusion masks (exclude1 / exclude2) keep an object out of the
+    flow. Nothing is matched from or to an excluded cell (its features are
+    zeroed, so its correlation is 0), and the context features under it are
+    interpolated from the visible ones, so the network does not see the object
+    and extends the motion around it. The weights are the original ones.
+    Without masks the result is exactly the original RAFT.
 
 The output is the flow from image1 to image2 in pixels, shape [N, 2, H, W],
 channel 0 = dx (right positive), channel 1 = dy (down positive), float32.
@@ -42,7 +48,7 @@ import math
 import sys
 import types
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -55,6 +61,12 @@ HIDDEN_DIM = 128
 CONTEXT_DIM = 128
 CORR_LEVELS = 4
 CORR_RADIUS = 4
+
+# Fraction of an 8x8 cell that must be visible for RAFT to use it. Measured
+# trade-off: higher values lose thin objects that are isolated with a matte
+# (at 1.0, anything under ~20 px); lower ones let in an object whose matte is
+# a few pixels too small.
+MIN_VISIBLE = 0.7
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -155,6 +167,42 @@ def coords_grid(n: int, h: int, w: int, device: torch.device) -> torch.Tensor:
     return torch.stack([xs, ys], dim=0).float()[None].repeat(n, 1, 1, 1)
 
 
+def halve(x: torch.Tensor) -> torch.Tensor:
+    return F.avg_pool2d(x, 2, stride=2, ceil_mode=True, count_include_pad=False)
+
+
+def relax(values: torch.Tensor, hole: torch.Tensor, x: torch.Tensor, iterations: int) -> torch.Tensor:
+    """Jacobi iterations: every hole pixel becomes the mean of its 4 neighbours."""
+    h, w = x.shape[-2], x.shape[-1]
+    for _ in range(iterations):
+        p = F.pad(x, [1, 1, 1, 1], mode="replicate")
+        mean = 0.25 * (p[:, :, 0:h, 1:w + 1] + p[:, :, 2:h + 2, 1:w + 1]
+                       + p[:, :, 1:h + 1, 0:w] + p[:, :, 1:h + 1, 2:w + 2])
+        x = torch.where(hole, mean, values)
+    return x
+
+
+def fill_holes(values: torch.Tensor, hole: torch.Tensor) -> torch.Tensor:
+    """Smooth interpolation of `values` under `hole` [N, 1, H, W] bool, coarse to
+    fine. Same algorithm as src/inference/HoleFill.cpp (which fills the flow)."""
+    levels: List[torch.Tensor] = [values]
+    holes: List[torch.Tensor] = [hole]
+    while min(levels[-1].shape[-2], levels[-1].shape[-1]) > 4:
+        weight = torch.logical_not(holes[-1]).to(values.dtype)
+        coarse_weight = halve(weight)
+        levels.append(halve(levels[-1] * weight) / coarse_weight.clamp_min(1e-6))
+        holes.append(coarse_weight <= 0.0)
+
+    weight = torch.logical_not(holes[-1]).to(values.dtype)
+    mean = (levels[-1] * weight).sum(dim=[2, 3], keepdim=True) / weight.sum(dim=[2, 3], keepdim=True).clamp_min(1.0)
+    x = relax(levels[-1], holes[-1], torch.where(holes[-1], mean, levels[-1]), 64)
+    for i in range(len(levels) - 2, -1, -1):
+        size = [levels[i].shape[-2], levels[i].shape[-1]]
+        guess = F.interpolate(x, size=size, mode="bilinear", align_corners=False)
+        x = relax(levels[i], holes[i], torch.where(holes[i], guess, levels[i]), 16)
+    return x
+
+
 class RaftForNuke(nn.Module):
     """Scriptable RAFT inference wrapper. See module docstring for the contract."""
 
@@ -167,6 +215,7 @@ class RaftForNuke(nn.Module):
         self.context_dim = CONTEXT_DIM
         self.corr_levels = CORR_LEVELS
         self.corr_radius = CORR_RADIUS
+        self.min_visible = MIN_VISIBLE
 
     def _pad_to_multiple_of_8(self, x: torch.Tensor) -> Tuple[torch.Tensor, List[int]]:
         h, w = x.shape[-2], x.shape[-1]
@@ -174,6 +223,11 @@ class RaftForNuke(nn.Module):
         pad_w = (8 - w % 8) % 8
         pad = [pad_w // 2, pad_w - pad_w // 2, pad_h // 2, pad_h - pad_h // 2]
         return F.pad(x, pad, mode="replicate"), pad
+
+    def _excluded_cells(self, mask: torch.Tensor) -> torch.Tensor:
+        """Pixel mask -> [N, 1, H/8, W/8] bool: cells with too few visible pixels."""
+        padded, _ = self._pad_to_multiple_of_8((mask > 0.5).float())
+        return F.avg_pool2d(padded, 8, stride=8) > 1.0 - self.min_visible
 
     def _upsample_flow(self, flow: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         """Convex upsampling of a 1/8 resolution flow (RAFT.upsample_flow)."""
@@ -184,7 +238,8 @@ class RaftForNuke(nn.Module):
         return up.reshape(n, 2, 8 * h, 8 * w)
 
     def forward(self, image1: torch.Tensor, image2: torch.Tensor,
-                iters: int = 12) -> torch.Tensor:
+                iters: int = 12, exclude1: Optional[torch.Tensor] = None,
+                exclude2: Optional[torch.Tensor] = None) -> torch.Tensor:
         dtype = image1.dtype
 
         # [0, 1] -> [-1, 1]  (original code: 2 * (img / 255) - 1)
@@ -198,10 +253,16 @@ class RaftForNuke(nn.Module):
         # Feature + context encoders
         fmaps = self.fnet(torch.cat([image1, image2], dim=0))
         fmap1, fmap2 = fmaps.split([n, n], dim=0)
+        if exclude1 is not None:
+            fmap1 = fmap1.masked_fill(self._excluded_cells(exclude1), 0.0)
+        if exclude2 is not None:
+            fmap2 = fmap2.masked_fill(self._excluded_cells(exclude2), 0.0)
         pyramid = build_corr_pyramid(fmap1, fmap2, self.corr_levels)
         del fmaps, fmap1, fmap2
 
         context = self.cnet(image1)
+        if exclude1 is not None:
+            context = fill_holes(context.float(), self._excluded_cells(exclude1)).to(dtype)
         net, inp = context.split([self.hidden_dim, self.context_dim], dim=1)
         net = torch.tanh(net)
         inp = torch.relu(inp)

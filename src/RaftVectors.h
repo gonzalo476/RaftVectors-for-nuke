@@ -3,7 +3,7 @@
 //
 // Responsibilities of this class (and nothing else):
 //   * the node UI (knobs),
-//   * wiring the input at several frames (t, t±1, t±2, t±4 ... t±64) through
+//   * wiring the inputs at several frames (t, t±1, t±2, t±4 ... t±64) through
 //     split_input(),
 //   * deciding which frame distances exist at this frame, asking
 //     FlowEstimator for them and copying them into Nuke planes.
@@ -38,10 +38,14 @@ public:
     void knobs(DD::Image::Knob_Callback f) override;
     int knob_changed(DD::Image::Knob *k) override;
 
-    // ── Inputs: one user input, split into frames t, t-1, t+1, t-2, t+2 ... ──
-    int minimum_inputs() const override { return 1; }
-    int maximum_inputs() const override { return 1; }
-    int split_input(int n) const override { return n == 0 ? kFrameSlots : 1; }
+    // ── Inputs: 0 = source, 1 = matte (optional). Both are split into frames
+    //    t, t-1, t+1, t-2, t+2 ... ─────────────────────────────────────────
+    int minimum_inputs() const override { return 2; }
+    int maximum_inputs() const override { return 2; }
+    int optional_input() const override { return kMatteInput; }
+    const char *input_label(int n, char *buffer) const override;
+    DD::Image::Op *default_input(int n) const override;
+    int split_input(int /*n*/) const override { return kFrameSlots; }
     const DD::Image::OutputContext &inputContext(int n, int slot,
                                                  DD::Image::OutputContext &ctx) const override;
     const DD::Image::OutputContext *inputUIContext(int n, DD::Image::OutputContext &ctx) const override;
@@ -59,13 +63,20 @@ public:
     static constexpr int distance(int index) { return 1 << index; }
 
 private:
+    static constexpr int kSourceInput = 0;
+    static constexpr int kMatteInput = 1;
+
     // Split-input slots: 0 = t, then (t - K, t + K) for every distance K.
     static constexpr int kFrameSlots = 1 + 2 * kDistanceCount;
     static int slotOffset(int slot);
     static int slotFor(int offset);
 
-    DD::Image::Iop *currentFrame() const { return input(0, 0); }
-    DD::Image::Iop *frameAt(int offset) const { return input(0, slotFor(offset)); }
+    DD::Image::Iop *currentFrame() const { return input(kSourceInput, 0); }
+    DD::Image::Iop *frameAt(int offset) const { return input(kSourceInput, slotFor(offset)); }
+
+    // Op that provides the matte at frame t + offset: the source, the matte
+    // input, or null when "Matte" is None (or the input is not connected).
+    DD::Image::Iop *matteAt(int offset) const;
 
     // What has to be computed at the frame being rendered.
     struct FramePlan
@@ -87,6 +98,8 @@ private:
     float processScale_ = 0.5f;
     int iterations_ = 12;
     bool halfPrecision_ = true;
+    int matteMode_ = 0;        // index into kMatteModes; 0 = None
+    int matteDilation_ = 0;    // full-res pixels
     int maxDistanceIndex_ = 0; // 1 frame (f01 only): fastest; raise for long VectorDistort warps
     bool autoTileSize_ = true;
     int maxTileSize_ = 1024;

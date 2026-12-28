@@ -13,6 +13,7 @@ src/
 ├── inference/
 │   ├── FlowEstimator         Pipeline: upload → linear→sRGB → downscale → RAFT (tiled)
 │   │                         → upscale + rescale values → Nuke convention (+v up)
+│   ├── HoleFill              Smooth fill of the vectors excluded by the matte
 │   ├── RaftModel             Loads the TorchScript model in fp16/fp32; shared process-wide
 │   ├── TileGrid              Overlapping tile grid + cross-fade weights
 │   └── MemoryBudget          RAFT VRAM model → automatic tile size
@@ -43,7 +44,8 @@ Input ──split_input──► t, t±1, t±2, t±4 … t±64   (only the neigh
                          ▼
               FlowEstimator::computeSmartVectors()   (GPU), for each active distance K:
                 ├─ n = −RAFT(t → t−K)
-                └─ p = −RAFT(t → t+K)
+                ├─ p = −RAFT(t → t+K)
+                └─ matte: drop the excluded vectors and fill them (HoleFill)
                          │  [4·L, H, W] on the CPU, Nuke convention
                          ▼
               FlowCache (key = Op hash) ──► renderStripe() ──► smartvector_fKK_v01 planes
@@ -57,10 +59,18 @@ planes (`renderFullPlanes() == true`, no stripes). Nuke calls `renderStripe` onc
 `FlowCache`, so the first layer computes and the others are cache hits. A static mutex with a
 double-checked lookup makes threads asking for the same frame wait instead of computing twice.
 
-**One input, many frames.** `split_input(0)` returns `1 + 2 · 7` slots: `t`, then `(t − K, t + K)`
+**Two inputs, many frames.** `split_input` returns, for the source and for the optional matte, `1 + 2 · 7` slots: `t`, then `(t − K, t + K)`
 for `K = 1, 2, 4 … 64`. `inputContext` shifts the frame per slot. `planForThisFrame()` decides
 which distances are active on this frame (aligned to the first frame) and which neighbours
 exist inside the clip. `getRequests` only requests those.
+
+**The matte acts inside RAFT and on the vectors, not on the image.** Painting the object out
+before RAFT (flat grey, or a smooth fill) was tested and gives worse vectors, because RAFT tracks
+the moving hole. Instead, the exported model zeroes the matching features of excluded cells, so
+nothing correlates with them, and interpolates the context features under them from the visible
+ones. Afterwards `discardExcluded` replaces the vectors of excluded and covered pixels with
+`fillHoles`, which solves Laplace's equation coarse-to-fine and so continues affine motion
+through the gap. Tiles that are completely excluded skip RAFT.
 
 **Vectors only.** `_validate` sets the output channels to the vector layers alone, so rgba and
 every other input channel read as black downstream. The plate reaches VectorDistort through its
@@ -92,8 +102,9 @@ context encoder, update block) in a scriptable `RaftForNuke` module. Only the gl
 reimplemented. Contract:
 
 ```
-flow = model(image1, image2, iters)
+flow = model(image1, image2, iters, exclude1 = None, exclude2 = None)
   image1, image2 : [N, 3, H, W] RGB in [0, 1], top-down rows, any H/W (padded to /8 internally)
+  exclude1/2     : optional [N, 1, H, W] masks of the pixels to ignore in each image (matte)
   flow           : [N, 2, H, W] float32 pixels, image1 → image2, dx right+, dy down+
 ```
 

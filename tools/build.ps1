@@ -39,6 +39,9 @@ foreach ($line in $lines) {
 $verbose = if ($VerboseLog) { "ON" } else { "OFF" }
 $cmakeArgs = @(
     "-S", $root, "-B", $p.BuildDir, "-G", "Ninja",
+    # Search Nuke again: the cached paths go stale when Nuke is updated (17.1v2 -> 17.1v3).
+    "-U", "NUKE_DDIMAGE_LIBRARY", "-U", "NUKE_RIPFRAMEWORK_LIBRARY",
+    "-U", "NUKE_INCLUDE_DIRS", "-U", "NUKE_EXECUTABLE",
     "-DCMAKE_BUILD_TYPE=Release",
     "-DRAFT_VERBOSE_LOG=$verbose",
     "-DNuke_ROOT=$($p.NukeRoot)",

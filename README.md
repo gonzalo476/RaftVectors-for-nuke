@@ -32,6 +32,7 @@ RaftVectors does that internally and adds more on top:
 | **Automatic tiling** | A calibrated VRAM model picks the largest tile that fits in 80 % of the *free* VRAM of the GPU it runs on; whole frame if it fits |
 | **OOM retry** | If memory still runs out, the cache is released and the tile size is halved |
 | **Release VRAM** | Optionally returns memory to the driver after every frame (viewer, other GPU nodes) |
+| **Matte input** | Keeps an object in front of your subject out of the vectors, with the same options as SmartVector |
 | **SmartVector-exact convention** | `n`/`p` and the `f02 … f64` layers match Nuke's SmartVector, so VectorDistort does not drift |
 
 ---
@@ -40,7 +41,7 @@ RaftVectors does that internally and adds more on top:
 
 | | |
 |---|---|
-| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v2). Each Nuke version has its own download, because the DLL links against that Nuke's DDImage and LibTorch |
+| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v3). Each Nuke version has its own download, because the DLL links against that Nuke's DDImage and LibTorch |
 | OS | Windows 10 / 11, 64-bit |
 | GPU | NVIDIA with CUDA. RTX 20xx and newer run in fp16; GTX 10xx/16xx automatically run in fp32. With Nuke 14.0, RTX 40xx/50xx are untested (see [installation](docs/installation.md)). AMD/Intel/macOS are not supported |
 | Driver | Nuke 17.1: supports CUDA 12 or newer (driver ≥ 528). Nuke 14.0: CUDA 11.1 or newer (driver ≥ 456). The node panel shows the driver's CUDA version |
@@ -72,6 +73,7 @@ More details, including troubleshooting, are in [docs/installation.md](docs/inst
 
 ```
 Read (plate) ──► RaftVectors ──► Write (EXR, 16-bit half, channels: all)
+Roto / matte ──► RaftVectors.Matte   (optional)
 
 Read (vectors EXR) ──► VectorDistort.vectors
 Read (plate) ──────► VectorDistort.src
@@ -80,6 +82,9 @@ Read (plate) ──────► VectorDistort.src
 - **model**: `sintel` for people, cloth and motion blur (try it first for characters); `things` for general use.
 - **process scale** 0.5 (default) is fast and stable. 1.0 gives more detail, and auto tiling keeps it inside VRAM.
 - **max frame distance**: raise it, together with VectorDistort's *frame distance*, for long warps with less drift.
+- **matte**: if something passes in front of what you are tracking, give its animated matte to the *Matte* input and
+  choose *Matte Alpha*. RAFT ignores it and its area gets the motion of what surrounds it
+  (see [Excluding objects with a matte](docs/smart-vectors.md#excluding-objects-with-a-matte)).
 - Always pre-render the vectors (the **Create Write node** button sets one up). 16-bit half EXR is enough for vectors.
 
 ### Knobs
@@ -92,6 +97,8 @@ Read (plate) ──────► VectorDistort.src
 | iterations | 12 | Refinement steps (RAFT's default) |
 | half precision | on | fp16: half the VRAM, faster (~0.007 px error). Ignored on pre-Turing GPUs |
 | max frame distance | 1 frame | Also generates `f02 … fKK` like SmartVector. Match it in VectorDistort |
+| matte | None | Areas excluded from the vectors: source alpha, or luminance/alpha of the *Matte* input. White = excluded; the *Inverted* options exclude black |
+| matte dilation | 0 | Grows the excluded area, in input pixels. Raise it if the matte does not cover the whole object, its motion blur or its shadow |
 | auto tile size | on | Largest tile that fits in 80 % of the free VRAM |
 | max tile size / overlap | 1024 / 128 | Manual tiling, in processed pixels |
 | release VRAM after each frame | on | Return cached memory to the driver after every frame |

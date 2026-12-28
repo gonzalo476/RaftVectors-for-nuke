@@ -11,7 +11,7 @@ Everything version-specific lives in **`nuke_versions.json`**, and every script 
 | 14.0 | 1.12.1 | 11.1 | 14.29 (VS 2019 v142) | Supported, tested on 14.0v8 |
 | 14.1, 15.0 | 1.12.1 ? | 11.1 ? | 14.29 ? | Not yet: verify against Foundry's list, then add an entry |
 | 15.1, 16.0 | 2.1.1 | 11.8 | 14.29 ? | Not yet: verify, then add an entry |
-| 17.1 | 2.7.1 | 12.8 | 14.44 (VS 2022 v143) | Supported, tested on 17.1v2 |
+| 17.1 | 2.7.1 | 12.8 | 14.44 (VS 2022 v143) | Supported, tested on 17.1v3 |
 
 "?" marks values not yet checked. Nuke 13 and older are not supported. Foundry lists each version's LibTorch/CUDA/compiler on its
 "third-party libraries" pages; check them before adding an entry.

@@ -67,6 +67,9 @@ QUICK START
     automatic tiling keeps it inside the VRAM.
   * max frame distance: raise it (and VectorDistort's "frame distance") for
     long warps with less drift.
+  * matte: to ignore an object that passes in front, connect its animated
+    matte to the "Matte" input and choose "Matte Alpha" (white = ignored).
+    Raise "matte dilation" if the matte does not cover the whole object.
   * Always pre-render the vectors to EXR before using them.
 
 

@@ -11,6 +11,6 @@
 
 namespace raft
 {
-    constexpr const char *kVersion = "1.0.0";
+    constexpr const char *kVersion = "1.2.0";
     constexpr const char *kBuiltForNuke = RAFT_NUKE_VERSION;
 } // namespace raft
