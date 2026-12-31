@@ -4,7 +4,9 @@ A native C++ node for **Nuke 14.0 to 17.1** that generates Nuke smart vectors
 (`smartvector_f01_v01` … `smartvector_f64_v01`, channels `n_u n_v p_u p_v`) with the
 **RAFT** optical-flow network (Teed & Deng, ECCV 2020).
 
-<img src="docs/images/node-panel.png" alt="RaftVectors node panel in Nuke: GPU information, Model, Colorspace, Process Scale, Iterations, half precision, Frame Distance, Matte, Matte Dilation, GPU memory and Export Write" width="485">
+<p align="center">
+  <img src="docs/images/node-panel.png" alt="RaftVectors node panel in Nuke: GPU information, Model, Colorspace, Process Scale, Iterations, half precision, Frame Distance, Matte, Matte Dilation, GPU memory and Export Write" width="485">
+</p>
 
 - Uses the **original** [princeton-vl/RAFT](https://github.com/princeton-vl/RAFT) checkpoints,
   exported to TorchScript.
