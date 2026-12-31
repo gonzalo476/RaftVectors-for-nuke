@@ -1,7 +1,6 @@
 ﻿; RaftVectors - Windows installer (Inno Setup 6)
 ;
-; Installs the plugin the same way KeenTools does, with nothing to configure in
-; .nuke: into Nuke's third-party plugin folder for this Nuke version,
+; Installs the plugin with nothing to configure in .nuke: into Nuke's third-party plugin folder for this Nuke version,
 ;
 ;     C:\Program Files\Common Files\Nuke\<NukeVersion>\plugins\RaftVectors
 ;

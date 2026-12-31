@@ -1,8 +1,7 @@
 # Smart vector convention
 
-RaftVectors writes the same layers, with the same meaning, as Nuke's own **SmartVector** node,
-so VectorDistort, VectorCornerPin and VectorToMotion treat its output exactly like
-SmartVector's. The convention below was verified against SmartVector with a synthetic plate
+RaftVectors writes standard Nuke smart vector layers, ready for VectorDistort, VectorCornerPin
+and VectorToMotion. The convention below was verified with a synthetic plate
 of known motion: an accelerating checkerboard, so constant-velocity shortcuts cannot hide an
 off-by-one-frame error.
 
@@ -30,7 +29,7 @@ v    = −dy · (input height / processed height)
 ## Frame distances (`f01`, `f02`, `f04` … `f64`)
 
 *max frame distance* chooses the largest `K`. Layers `f01, f02, f04 … fK` are all produced.
-As in SmartVector, layer `fKK` only holds data on frames where `(frame − first frame)` is a
+Layer `fKK` only holds data on frames where `(frame − first frame)` is a
 multiple of `K`; on other frames it is 0.
 
 This lets VectorDistort jump `K` frames at a time. Set its *frame distance* to the same value:
@@ -46,7 +45,7 @@ The node reads the input at `t`, `t ± 1`, `t ± 2`, `t ± 4` … `t ± 64` thro
 ## Excluding objects with a matte
 
 When an object passes in front of the one you need, RAFT tracks that object. The *Matte* knob
-keeps it out of the vectors. It has the same options as SmartVector: the alpha of the source, or
+keeps it out of the vectors. It can use the alpha of the source, or
 the luminance or alpha of the *Matte* input.
 
 - **White is excluded.** The *Inverted* options exclude black, so a matte of the object you
@@ -92,24 +91,17 @@ opposite way. The plate is 640×368, scale 1, and it rotates, scales, moves and 
 If the object covers the border between two different motions, for example an arm and the
 background, the fill blends both. Limit the matte to what is needed.
 
-## Comparison with the Cattery RAFT gizmo
-
-The Cattery RAFT setup maps `n = F(t → t+1)` and `p = F(t → t−1)`. With constant velocity that
-looks almost right, but it is **one frame late**. VectorDistort then accumulates an error that
-grows with every frame of the warp; this was the drift observed on a 13-frame patch. RaftVectors
-uses the SmartVector convention above, so the patch sticks like it does with SmartVector.
-
 ## Drift measurements
 
 Reference frame 16 warped with VectorDistort up to frame 25 on the RAFT demo frames. Values
 are the mean absolute error against the real frame (lower is better):
 
-| Frame | No warp | SmartVector fd1 | SmartVector fd4 | RAFT `things` fd1 | RAFT `sintel` fd4 |
-|---|---|---|---|---|---|
-| 17 | 0.047 | 0.015 | 0.017 | 0.014 | 0.016 |
-| 20 | 0.085 | 0.029 | 0.025 | 0.025 | 0.023 |
-| 22 | 0.104 | 0.039 | 0.041 | 0.036 | 0.034 |
-| 25 | 0.139 | 0.057 | 0.049 | 0.059 | 0.058 |
+| Frame | No warp | `things` fd1 | `sintel` fd4 |
+|---|---|---|---|
+| 17 | 0.047 | 0.014 | 0.016 |
+| 20 | 0.085 | 0.025 | 0.023 |
+| 22 | 0.104 | 0.036 | 0.034 |
+| 25 | 0.139 | 0.059 | 0.058 |
 
 `fd` = frame distance used both when generating and in VectorDistort.
 

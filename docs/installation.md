@@ -43,7 +43,7 @@ Nuke has two kinds of plugin folders:
 | Folder | Scanned how | Used by |
 |---|---|---|
 | `%USERPROFILE%\.nuke` (per user) | Only `.nuke` itself; subfolders need `nuke.pluginAddPath` in `init.py` | The `.zip` / `install.bat` |
-| `C:\Program Files\Common Files\Nuke\<version>\plugins` (all users, per Nuke version) | **Recursively**: Nuke's own `plugins\init.py` adds every subfolder of `nuke.pluginInstallLocation()` to the plugin path | The setup.exe, KeenTools |
+| `C:\Program Files\Common Files\Nuke\<version>\plugins` (all users, per Nuke version) | **Recursively**: Nuke's own `plugins\init.py` adds every subfolder of `nuke.pluginInstallLocation()` to the plugin path | The setup.exe |
 
 The setup.exe installs into the second one:
 

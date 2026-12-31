@@ -14,8 +14,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # ── Target Nuke version (one build per Nuke minor version) ───────────────────
-# Nuke SDK Vault only says which Nuke it is (PLUGIN_NUKE_VERSION); the rest comes from
-# nuke_versions.json, as in tools/build.ps1.
+# Only the Nuke version is needed (RAFT_NUKE_VERSION, or PLUGIN_NUKE_VERSION from an external
+# build tool); the rest comes from nuke_versions.json.
 if(NOT DEFINED PLUGIN_NUKE_VERSION)
     set(PLUGIN_NUKE_VERSION "17.1")
 endif()
@@ -29,7 +29,7 @@ foreach(_key torch cudartDll minDriverCuda venv)
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS nuke_versions.json plugin.json src/core/Version.h)
 
-# plugin.json is what Nuke SDK Vault names and versions the installer with.
+# plugin.json gives external build tools the plugin's name and version.
 file(READ "${CMAKE_SOURCE_DIR}/plugin.json" _plugin_json)
 string(JSON _plugin_version GET "${_plugin_json}" version)
 file(STRINGS "${CMAKE_SOURCE_DIR}/src/core/Version.h" _version_line REGEX "kVersion *=")

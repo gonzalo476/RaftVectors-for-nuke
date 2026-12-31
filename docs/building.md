@@ -86,7 +86,7 @@ assembles it in `build\nuke17.1\RaftVectors`.
 ### CMake options
 
 `build.ps1` passes all of these from `nuke_versions.json`. They are listed here for manual builds.
-Given only `RAFT_NUKE_VERSION` (or `PLUGIN_NUKE_VERSION`, the name Nuke SDK Vault uses), CMake reads
+Given only `RAFT_NUKE_VERSION` (or `PLUGIN_NUKE_VERSION`), CMake reads
 the other version-specific values from `nuke_versions.json` itself.
 
 | Option | Default | |

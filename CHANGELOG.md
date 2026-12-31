@@ -9,7 +9,7 @@ All notable changes to this project are documented here. Versions follow
 - Builds for Nuke 14.1, 15.0, 15.1, 15.2, 16.0, 16.1 and 17.0, added to the 1.2.0 release on
   2026-12-30. The plugin's code is the same as in 1.2.0. They have not been run in their Nuke yet,
   and the LibTorch version of Nuke 15.0 is unconfirmed.
-- `plugin.json` (name and version), so Nuke SDK Vault can build the plugin and its installers.
+- `plugin.json` with the plugin's name and version, for external build tools.
 
 ### Changed
 - CMake reads the LibTorch, CUDA and driver values of each Nuke from `nuke_versions.json`, and stops
@@ -29,7 +29,7 @@ All notable changes to this project are documented here. Versions follow
 ## [1.1.0] - 2026-12-22
 
 ### Added
-- Optional *Matte* input and *matte* knob with SmartVector's options (source alpha, matte luminance
+- Optional *Matte* input and *matte* knob (source alpha, matte luminance
   or alpha, and their inverted versions), to keep objects in front of the subject out of the vectors.
   Excluded vectors are replaced with a smooth continuation of the ones around them.
 - *matte dilation* knob.
@@ -47,7 +47,7 @@ First public release, for Nuke 14.0 and Nuke 17.1 on Windows (one build per Nuke
 - Models exported from the original princeton-vl checkpoints: `things`, `sintel`, `kitti`, `chairs`.
 - *process scale*, fp16 inference (including the correlation volume), automatic tiling from the
   free VRAM, retry with half-size tiles on out-of-memory, optional VRAM release after each frame.
-- Smart vector convention and `fKK` layers identical to Nuke's SmartVector (verified against it).
+- Standard Nuke smart vector convention and `fKK` layers.
 - Output contains only the vector layers.
 - Panel shows the GPU, VRAM, compute capability, driver CUDA version and plugin version.
 - Automatic fp32 on GPUs without fast fp16 (pre-Turing).

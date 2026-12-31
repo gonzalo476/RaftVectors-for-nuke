@@ -12,8 +12,7 @@ A native C++ node for **Nuke 14.0 to 17.1** that generates Nuke smart vectors
   exported to TorchScript.
 - Runs on the **LibTorch + CUDA that ships with Nuke**, so there is nothing else to install.
 - Built so a **12 GB GPU never freezes**, even on UHD plates (see [GPU memory](docs/gpu-memory.md)).
-- Output follows the **same convention as Nuke's SmartVector node**. It plugs straight into
-  `VectorDistort`, `VectorCornerPin`, etc.
+- Writes **standard Nuke smart vector layers**, ready for `VectorDistort`, `VectorCornerPin`, etc.
 
 The node outputs **only** the vector layers (rgba is empty/black). Feed the plate to
 VectorDistort through its `src` input.
@@ -36,8 +35,8 @@ RaftVectors does that internally and adds more on top:
 | **Automatic tiling** | A calibrated VRAM model picks the largest tile that fits in 80 % of the *free* VRAM of the GPU it runs on; whole frame if it fits |
 | **OOM retry** | If memory still runs out, the cache is released and the tile size is halved |
 | **Release VRAM** | Optionally returns memory to the driver after every frame (viewer, other GPU nodes) |
-| **Matte input** | Keeps an object in front of your subject out of the vectors, with the same options as SmartVector |
-| **SmartVector-exact convention** | `n`/`p` and the `f02 … f64` layers match Nuke's SmartVector, so VectorDistort does not drift |
+| **Matte input** | Keeps an object in front of your subject out of the vectors, from the alpha or luminance of a matte |
+| **Exact frame alignment** | `n`/`p` and the `f02 … f64` layers point to the right frame, so long warps accumulate less drift |
 
 ---
 
@@ -60,7 +59,7 @@ No CUDA Toolkit, Python or PyTorch is needed. Every DLL the plugin imports ships
 2. Run it and accept the administrator prompt.
 3. Start Nuke and use **Tab ▸ RaftVectors** or **Nodes ▸ Filter ▸ RaftVectors**.
 
-Like KeenTools, the installer puts the plugin in Nuke's third-party plugin folder for this
+The installer puts the plugin in Nuke's third-party plugin folder for this
 version, which Nuke scans by itself for every user. Nothing in `.nuke` or `init.py` needs to be configured:
 
 ```
@@ -100,7 +99,7 @@ Read (plate) ──────► VectorDistort.src
 | process scale | 0.5 | Resolution RAFT runs at; vectors are rescaled to the input format |
 | iterations | 12 | Refinement steps (RAFT's default) |
 | half precision | on | fp16: half the VRAM, faster (~0.007 px error). Ignored on pre-Turing GPUs |
-| max frame distance | 1 frame | Also generates `f02 … fKK` like SmartVector. Match it in VectorDistort |
+| max frame distance | 1 frame | Also generates `f02 … fKK`. Match it in VectorDistort |
 | matte | None | Areas excluded from the vectors: source alpha, or luminance/alpha of the *Matte* input. White = excluded; the *Inverted* options exclude black |
 | matte dilation | 0 | Grows the excluded area, in input pixels. Raise it if the matte does not cover the whole object, its motion blur or its shadow |
 | auto tile size | on | Largest tile that fits in 80 % of the free VRAM |
@@ -117,7 +116,7 @@ Read (plate) ──────► VectorDistort.src
 | 3840×2160 | 1.0 (fp16) | 3×2 auto | 5.18 | 5.5 GB (incl. 1.4 GB used by the system) |
 
 Accuracy versus the original PyTorch RAFT is 0.0003 px (fp32) and 0.007 px (fp16), mean error.
-VectorDistort drift is on par with Nuke's SmartVector. Full tables are in
+Full tables, including warp drift, are in
 [docs/smart-vectors.md](docs/smart-vectors.md) and [docs/gpu-memory.md](docs/gpu-memory.md).
 
 ## Documentation
