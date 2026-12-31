@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); the version lives in `src/core/Version.h`.
 
+## [Unreleased]
+
+### Added
+- Builds for Nuke 14.1, 15.0, 15.1, 15.2, 16.0, 16.1 and 17.0, added to the 1.2.0 release on
+  2026-12-30. The plugin's code is the same as in 1.2.0. They have not been run in their Nuke yet,
+  and the LibTorch version of Nuke 15.0 is unconfirmed.
+- `plugin.json` (name and version), so Nuke SDK Vault can build the plugin and its installers.
+
+### Changed
+- CMake reads the LibTorch, CUDA and driver values of each Nuke from `nuke_versions.json`, and stops
+  if the LibTorch headers, the models or the version in `plugin.json` do not match.
+
 ## [1.2.0] - 2026-12-22
 
 ### Changed

@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v3). Download the build for your Nuke version; others need a rebuild (see [building.md](building.md)) |
+| Nuke | 14.0 to 17.1. Tested on 14.0v8 and 17.1v3; the builds for 14.1, 15.0, 15.1, 15.2, 16.0, 16.1 and 17.0 have not been run in their Nuke yet (see [building.md](building.md#nuke-versions)). Download the build for your Nuke version |
 | OS | Windows 10 / 11, 64-bit |
 | GPU | NVIDIA with CUDA (GPU 0 is used) |
-| Driver | Nuke 17.1: supports CUDA 12 or newer (driver 528+). Nuke 14.0: CUDA 11.1 or newer (driver 456+). Latest is recommended |
+| Driver | Nuke 17.x: supports CUDA 12 or newer (driver 528+). Nuke 14.1 to 16.1: CUDA 11.8 or newer (driver 522+). Nuke 14.0: CUDA 11.1 or newer (driver 456+). Latest is recommended |
 | VRAM | 4 GB minimum, 8 GB+ recommended |
 
 GPU support in detail:
@@ -15,14 +15,15 @@ GPU support in detail:
 | GPU family | Precision | Notes |
 |---|---|---|
 | RTX 20xx / 30xx / 40xx / 50xx, RTX A-series, Quadro RTX | fp16 | Recommended |
-| RTX 40xx / 50xx with **Nuke 14.0** | fp16 | Untested. Nuke 14's LibTorch (CUDA 11.1) predates these GPUs, so the driver compiles its kernels on the first render, which can take several minutes |
+| RTX 40xx / 50xx with **Nuke 14.0 to 15.0**, RTX 50xx with **Nuke 15.1 to 16.1** | fp16 | Untested. The LibTorch of those Nukes (CUDA 11) predates these GPUs, so the driver compiles its kernels on the first render, which can take several minutes |
 | GTX 16xx, GTX 10xx (Pascal) | fp32 (automatic) | Works, slower. fp16 is very slow on these cards, so the node ignores *half precision* |
 | AMD, Intel, Apple | — | Not supported (CUDA only) |
 
 Nothing else is needed: no CUDA Toolkit, Python or PyTorch. Every DLL that `RaftVectors.dll`
 imports ships with Nuke (DDImage, LibTorch, CUDA runtime, MSVC runtime) or with Windows.
 
-Each release has two downloads per Nuke version (`<nuke>` is `14.0` or `17.1`):
+There are two kinds of package per Nuke version (`<nuke>` is e.g. `17.1`). The [releases](../../../releases)
+have the setup.exe; the .zip is built with `tools\make_release.ps1`:
 
 | Asset | For |
 |---|---|
@@ -53,7 +54,7 @@ C:\Program Files\Common Files\Nuke\<nuke>\plugins\RaftVectors\
 └── unins000.exe                (Windows Settings ▸ Apps ▸ RaftVectors … ▸ Uninstall)
 ```
 
-Because the folder is per Nuke version (`14.0`, `17.1`), other Nuke versions on the same machine never
+Because the folder is per Nuke version, other Nuke versions on the same machine never
 load this build, and the installers for different Nuke versions live side by side. The path is always ASCII, so it also works for Windows users with accents in
 their name (see below). Writing to `Program Files` is why the installer asks for administrator rights.
 
@@ -140,7 +141,7 @@ setup.exe, or use an ASCII folder:
 
 | Message / symptom | Cause and fix |
 |---|---|
-| `RaftVectors needs a CUDA GPU: NVIDIA driver too old` | The driver supports a CUDA version below what that Nuke needs (12 for Nuke 17.1, 11.1 for Nuke 14.0). Update the NVIDIA driver |
+| `RaftVectors needs a CUDA GPU: NVIDIA driver too old` | The driver supports a CUDA version below what that Nuke needs (12 for Nuke 17.x, 11.8 for Nuke 14.1 to 16.1, 11.1 for Nuke 14.0). Update the NVIDIA driver |
 | `RaftVectors needs a CUDA GPU: NVIDIA driver not found` / `no NVIDIA CUDA GPU found` | No NVIDIA GPU or driver on this machine |
 | `This GPU (sm_XX) is not supported by Nuke's LibTorch build` | The GPU is too old for the CUDA kernels in Nuke's LibTorch |
 | `model file not found: …` | The `models` folder is not next to `RaftVectors.dll` |

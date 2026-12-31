@@ -11,7 +11,8 @@
 #
 # Inputs
 #   NUKE_TORCH_ROOT        Path to the wheel's `torch` package directory
-#                          (default: tools/.venv/Lib/site-packages/torch)
+#                          (default: the one in NUKE_TORCH_VENV)
+#   NUKE_TORCH_VENV        Python venv with the wheel (default: tools/.venv)
 #   NUKE_CUDA_INCLUDE_DIR  Directory containing cuda_runtime_api.h
 #                          (default: nvidia-cuda-runtime-cu1x wheel)
 #   NUKE_CUDA_CRT_INCLUDE_DIR  Directory containing crt/host_defines.h
@@ -19,9 +20,13 @@
 #
 # Output
 #   Imported target  NukeTorch::Torch
+#   NUKE_TORCH_VERSION     e.g. 2.7.1, read from the headers
 # ───────────────────────────────────────────────────────────────────────────────
 
-set(_default_site_packages "${CMAKE_SOURCE_DIR}/tools/.venv/Lib/site-packages")
+if(NOT NUKE_TORCH_VENV)
+    set(NUKE_TORCH_VENV "${CMAKE_SOURCE_DIR}/tools/.venv")
+endif()
+set(_default_site_packages "${NUKE_TORCH_VENV}/Lib/site-packages")
 
 set(NUKE_TORCH_ROOT "${_default_site_packages}/torch"
     CACHE PATH "PyTorch package dir (headers + import libs) matching the target Nuke")
@@ -43,6 +48,14 @@ foreach(_required
             "Run tools/setup_env.ps1 -Nuke <version> (creates the venv for that Nuke's LibTorch).")
     endif()
 endforeach()
+
+file(READ "${_torch_include}/torch/csrc/api/include/torch/version.h" _torch_version_h)
+set(NUKE_TORCH_VERSION "")
+foreach(_part MAJOR MINOR PATCH)
+    string(REGEX MATCH "TORCH_VERSION_${_part} ([0-9]+)" _ "${_torch_version_h}")
+    list(APPEND NUKE_TORCH_VERSION "${CMAKE_MATCH_1}")
+endforeach()
+list(JOIN NUKE_TORCH_VERSION "." NUKE_TORCH_VERSION)
 
 # Libraries the plugin imports symbols from. torch_cuda / c10_cuda are needed
 # so the CUDA kernels and the CUDA caching allocator are available.

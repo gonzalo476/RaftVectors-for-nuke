@@ -9,11 +9,13 @@ Everything version-specific lives in **`nuke_versions.json`**, and every script 
 | Nuke | LibTorch | CUDA | MSVC toolset | Status |
 |---|---|---|---|---|
 | 14.0 | 1.12.1 | 11.1 | 14.29 (VS 2019 v142) | Supported, tested on 14.0v8 |
-| 14.1, 15.0 | 1.12.1 ? | 11.1 ? | 14.29 ? | Not yet: verify against Foundry's list, then add an entry |
-| 15.1, 16.0 | 2.1.1 | 11.8 | 14.29 ? | Not yet: verify, then add an entry |
+| 14.1 | 1.12.1 | 11.8 | 14.29 | Builds, not yet tested in that Nuke |
+| 15.0 | 1.12.1 ? | 11.8 | 14.29 | Builds, not yet tested in that Nuke. Foundry's list for 15.0 is offline, so its LibTorch is unconfirmed |
+| 15.1, 15.2, 16.0, 16.1 | 2.1.1 | 11.8 | 14.29 | Builds, not yet tested in that Nuke |
+| 17.0 | 2.7.1 | 12.8 | 14.29 (its runtime is older than 14.44) | Builds, not yet tested in that Nuke |
 | 17.1 | 2.7.1 | 12.8 | 14.44 (VS 2022 v143) | Supported, tested on 17.1v3 |
 
-"?" marks values not yet checked. Nuke 13 and older are not supported. Foundry lists each version's LibTorch/CUDA/compiler on its
+"?" marks values not yet confirmed. Nuke 13 and older are not supported. Foundry lists each version's LibTorch/CUDA/compiler on its
 "third-party libraries" pages; check them before adding an entry.
 
 ### Adding a Nuke version
@@ -35,9 +37,9 @@ Everything version-specific lives in **`nuke_versions.json`**, and every script 
 | | |
 |---|---|
 | Nuke | The version you build for, installed (resolved from `nukeRoot`; `NUKE_ROOT` overrides it). An NDK SDK folder is enough to compile, but then the ABI check cannot run |
-| Compiler | Visual Studio 2022 with the MSVC toolset of each Nuke: **v143 14.44** (Nuke 17.1) and/or **v142 14.29** (Nuke 14.0). Install the missing ones from the Visual Studio Installer, under "Individual components" |
+| Compiler | Visual Studio 2022 with the MSVC toolset of each Nuke: **v143 14.44** (Nuke 17.1) and/or **v142 14.29** (the others). Install the missing ones from the Visual Studio Installer, under "Individual components" |
 | CMake / Ninja | 3.20+; the ones bundled with Visual Studio work |
-| Python | 64-bit, for the venvs (LibTorch headers and the model export). 3.11+ for Nuke 17.1; Nuke 14.0 uses Nuke 14's own Python 3.9 |
+| Python | 64-bit, for the venvs (LibTorch headers and the model export). 3.11+ for Nuke 17.x; older ones use that Nuke's own Python |
 | git, curl | For `download_checkpoints.ps1` |
 | NVIDIA GPU | Only needed to run and test, not to build |
 
@@ -84,6 +86,8 @@ assembles it in `build\nuke17.1\RaftVectors`.
 ### CMake options
 
 `build.ps1` passes all of these from `nuke_versions.json`. They are listed here for manual builds.
+Given only `RAFT_NUKE_VERSION` (or `PLUGIN_NUKE_VERSION`, the name Nuke SDK Vault uses), CMake reads
+the other version-specific values from `nuke_versions.json` itself.
 
 | Option | Default | |
 |---|---|---|
@@ -128,7 +132,7 @@ This prints peak memory and time per tile size, in fp16 and fp32. The constants 
 
 ## Making a release
 
-1. Bump `kVersion` in `src/core/Version.h` and add an entry to `CHANGELOG.md`.
+1. Bump `kVersion` in `src/core/Version.h` and `version` in `plugin.json` (the build stops if they differ) and add an entry to `CHANGELOG.md`.
 2. Run:
 
    ```powershell

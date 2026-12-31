@@ -81,7 +81,7 @@ own `src` input.
 instead of one per Op (which would multiply the VRAM). Inference is serialised with a mutex.
 
 **No CUDA toolkit dependency.** `CudaDevice` loads `nvcuda.dll` (driver API) and
-the CUDA runtime of that Nuke (`cudart64_12.dll` in 17.1, `cudart64_110.dll` in 14.0) dynamically for device info and free memory. LibTorch's CUDA
+the CUDA runtime of that Nuke (`cudart64_12.dll` in 17.x, `cudart64_110.dll` in 14.0 to 16.1) dynamically for device info and free memory. LibTorch's CUDA
 backend is made available with `LoadLibrary("torch_cuda.dll")`. The plugin only links against
 `c10`, `c10_cuda`, `torch_cpu` and `DDImage`.
 

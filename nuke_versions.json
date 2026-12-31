@@ -34,6 +34,181 @@
         }
       }
     },
+    "14.1": {
+      "nukeRoot": "C:/Program Files/Nuke14.1v*",
+      "torch": "1.12.1",
+      "cuda": "11.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11080,
+      "venv": "tools/.venv-torch1.12.1",
+      "python": "C:/Program Files/Nuke14.1v*/python.exe",
+      "pip": [
+        "torch==1.12.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.7.* nvidia-cuda-nvcc-cu11==11.7.*"
+      ],
+      "installerAppId": "{AD9C3380-2523-41A6-B256-5AC18273DA0D}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "11.8",
+        "driver": "522",
+        "recommendedGpus": "RTX 20xx / 30xx",
+        "gpuNote": {
+          "en": "RTX 40xx / 50xx: untested. This Nuke's LibTorch predates these GPUs, so the driver compiles its kernels on the first render (can take several minutes).",
+          "es": "RTX 40xx / 50xx: sin probar. El LibTorch de este Nuke es anterior a estas GPUs: el driver compila sus kernels en el primer render (puede tardar varios minutos)."
+        }
+      }
+    },
+    "15.0": {
+      "nukeRoot": "C:/Program Files/Nuke15.0v*",
+      "torch": "1.12.1",
+      "cuda": "11.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11080,
+      "venv": "tools/.venv-torch1.12.1",
+      "python": "C:/Program Files/Nuke15.0v*/python.exe",
+      "pip": [
+        "torch==1.12.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.7.* nvidia-cuda-nvcc-cu11==11.7.*"
+      ],
+      "installerAppId": "{923A6BAE-971E-443C-AA4D-C5BB41EA7E48}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "11.8",
+        "driver": "522",
+        "recommendedGpus": "RTX 20xx / 30xx",
+        "gpuNote": {
+          "en": "RTX 40xx / 50xx: untested. This Nuke's LibTorch predates these GPUs, so the driver compiles its kernels on the first render (can take several minutes).",
+          "es": "RTX 40xx / 50xx: sin probar. El LibTorch de este Nuke es anterior a estas GPUs: el driver compila sus kernels en el primer render (puede tardar varios minutos)."
+        }
+      }
+    },
+    "15.1": {
+      "nukeRoot": "C:/Program Files/Nuke15.1v*",
+      "torch": "2.1.1",
+      "cuda": "11.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11080,
+      "venv": "tools/.venv-torch2.1.1",
+      "python": "C:/Program Files/Nuke15.1v*/python.exe",
+      "pip": [
+        "torch==2.1.1 --index-url https://download.pytorch.org/whl/cu118",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.8.* nvidia-cuda-nvcc-cu11==11.8.*"
+      ],
+      "installerAppId": "{894CF702-F902-4AA7-8DD9-67164021F644}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "11.8",
+        "driver": "522",
+        "recommendedGpus": "RTX 20xx / 30xx / 40xx",
+        "gpuNote": {
+          "en": "RTX 50xx: untested. This Nuke's LibTorch (CUDA 11.8) predates these GPUs.",
+          "es": "RTX 50xx: sin probar. El LibTorch de este Nuke (CUDA 11.8) es anterior a estas GPUs."
+        }
+      }
+    },
+    "15.2": {
+      "nukeRoot": "C:/Program Files/Nuke15.2v*",
+      "torch": "2.1.1",
+      "cuda": "11.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11080,
+      "venv": "tools/.venv-torch2.1.1",
+      "python": "C:/Program Files/Nuke15.2v*/python.exe",
+      "pip": [
+        "torch==2.1.1 --index-url https://download.pytorch.org/whl/cu118",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.8.* nvidia-cuda-nvcc-cu11==11.8.*"
+      ],
+      "installerAppId": "{604A6873-9E89-42B5-A7D8-3918D81C350C}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "11.8",
+        "driver": "522",
+        "recommendedGpus": "RTX 20xx / 30xx / 40xx",
+        "gpuNote": {
+          "en": "RTX 50xx: untested. This Nuke's LibTorch (CUDA 11.8) predates these GPUs.",
+          "es": "RTX 50xx: sin probar. El LibTorch de este Nuke (CUDA 11.8) es anterior a estas GPUs."
+        }
+      }
+    },
+    "16.0": {
+      "nukeRoot": "C:/Program Files/Nuke16.0v*",
+      "torch": "2.1.1",
+      "cuda": "11.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11080,
+      "venv": "tools/.venv-torch2.1.1",
+      "python": "C:/Program Files/Nuke16.0v*/python.exe",
+      "pip": [
+        "torch==2.1.1 --index-url https://download.pytorch.org/whl/cu118",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.8.* nvidia-cuda-nvcc-cu11==11.8.*"
+      ],
+      "installerAppId": "{1B7F0C73-8616-474F-AACF-20B24DA09A6D}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "11.8",
+        "driver": "522",
+        "recommendedGpus": "RTX 20xx / 30xx / 40xx",
+        "gpuNote": {
+          "en": "RTX 50xx: untested. This Nuke's LibTorch (CUDA 11.8) predates these GPUs.",
+          "es": "RTX 50xx: sin probar. El LibTorch de este Nuke (CUDA 11.8) es anterior a estas GPUs."
+        }
+      }
+    },
+    "16.1": {
+      "nukeRoot": "C:/Program Files/Nuke16.1v*",
+      "torch": "2.1.1",
+      "cuda": "11.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_110.dll",
+      "minDriverCuda": 11080,
+      "venv": "tools/.venv-torch2.1.1",
+      "python": "C:/Program Files/Nuke16.1v*/python.exe",
+      "pip": [
+        "torch==2.1.1 --index-url https://download.pytorch.org/whl/cu118",
+        "numpy<2 pillow nvidia-cuda-runtime-cu11==11.8.* nvidia-cuda-nvcc-cu11==11.8.*"
+      ],
+      "installerAppId": "{381DA0C7-2ECB-423E-98F5-6398A6595BA1}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "11.8",
+        "driver": "522",
+        "recommendedGpus": "RTX 20xx / 30xx / 40xx",
+        "gpuNote": {
+          "en": "RTX 50xx: untested. This Nuke's LibTorch (CUDA 11.8) predates these GPUs.",
+          "es": "RTX 50xx: sin probar. El LibTorch de este Nuke (CUDA 11.8) es anterior a estas GPUs."
+        }
+      }
+    },
+    "17.0": {
+      "nukeRoot": "C:/Program Files/Nuke17.0v*",
+      "torch": "2.7.1",
+      "cuda": "12.8",
+      "msvcToolset": "14.29",
+      "cudartDll": "cudart64_12.dll",
+      "minDriverCuda": 12000,
+      "venv": "tools/.venv",
+      "python": "python",
+      "pip": [
+        "torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128",
+        "numpy pillow nvidia-cuda-runtime-cu12==12.8.* nvidia-cuda-nvcc-cu12==12.8.*"
+      ],
+      "installerAppId": "{9EA95D7E-56F2-4583-8A66-0950FCEDBBD6}",
+      "release": {
+        "testedOn": "not yet tested",
+        "driverCuda": "12",
+        "driver": "528",
+        "recommendedGpus": "RTX 20xx / 30xx / 40xx / 50xx",
+        "gpuNote": {
+          "en": "",
+          "es": ""
+        }
+      }
+    },
     "17.1": {
       "nukeRoot": "C:/Program Files/Nuke17.1v*",
       "torch": "2.7.1",

@@ -1,6 +1,6 @@
 # RaftVectors — RAFT smart vectors on the GPU for Nuke
 
-A native C++ node for **Nuke 14.0 and 17.1** that generates Nuke smart vectors
+A native C++ node for **Nuke 14.0 to 17.1** that generates Nuke smart vectors
 (`smartvector_f01_v01` … `smartvector_f64_v01`, channels `n_u n_v p_u p_v`) with the
 **RAFT** optical-flow network (Teed & Deng, ECCV 2020).
 
@@ -41,10 +41,10 @@ RaftVectors does that internally and adds more on top:
 
 | | |
 |---|---|
-| Nuke | **14.0** (tested on 14.0v8) or **17.1** (tested on 17.1v3). Each Nuke version has its own download, because the DLL links against that Nuke's DDImage and LibTorch |
+| Nuke | **14.0**, **14.1**, **15.0**, **15.1**, **15.2**, **16.0**, **16.1**, **17.0** or **17.1**. Tested on 14.0v8 and 17.1v3; the other builds have [not been run in their Nuke yet](docs/building.md#nuke-versions). Each Nuke version has its own download, because the DLL links against that Nuke's DDImage and LibTorch |
 | OS | Windows 10 / 11, 64-bit |
-| GPU | NVIDIA with CUDA. RTX 20xx and newer run in fp16; GTX 10xx/16xx automatically run in fp32. With Nuke 14.0, RTX 40xx/50xx are untested (see [installation](docs/installation.md)). AMD/Intel/macOS are not supported |
-| Driver | Nuke 17.1: supports CUDA 12 or newer (driver ≥ 528). Nuke 14.0: CUDA 11.1 or newer (driver ≥ 456). The node panel shows the driver's CUDA version |
+| GPU | NVIDIA with CUDA. RTX 20xx and newer run in fp16; GTX 10xx/16xx automatically run in fp32. With Nuke 14.0 to 15.0, RTX 40xx/50xx are untested; with Nuke 15.1 to 16.1, RTX 50xx (see [installation](docs/installation.md)). AMD/Intel/macOS are not supported |
+| Driver | Nuke 17.x: supports CUDA 12 or newer (driver ≥ 528). Nuke 14.1 to 16.1: CUDA 11.8 or newer (driver ≥ 522). Nuke 14.0: CUDA 11.1 or newer (driver ≥ 456). The node panel shows the driver's CUDA version |
 | VRAM | 4 GB minimum, 8 GB+ recommended. Less VRAM means smaller tiles (slower, same result) |
 
 No CUDA Toolkit, Python or PyTorch is needed. Every DLL the plugin imports ships with Nuke or Windows.
@@ -60,13 +60,13 @@ Like KeenTools, the installer puts the plugin in Nuke's third-party plugin folde
 version, which Nuke scans by itself for every user. Nothing in `.nuke` or `init.py` needs to be configured:
 
 ```
-C:\Program Files\Common Files\Nuke\<14.0 or 17.1>\plugins\RaftVectors
+C:\Program Files\Common Files\Nuke\<your Nuke version>\plugins\RaftVectors
 ```
 
 Installers for different Nuke versions can be installed side by side.
 
 Uninstall it from **Windows Settings ▸ Apps**. For studio setups (shared network folder,
-`NUKE_PATH`), use the `.zip` from the same release.
+`NUKE_PATH`), build the `.zip` with `tools\make_release.ps1`.
 More details, including troubleshooting, are in [docs/installation.md](docs/installation.md).
 
 ## Usage
@@ -142,7 +142,7 @@ See [docs/building.md](docs/building.md) for requirements, adding a Nuke version
 ## Limitations
 
 - NVIDIA CUDA only, GPU 0 only. Windows only (the code is portable; the CMake setup assumes Windows wheels).
-- Each binary is specific to one Nuke version (14.0 or 17.1). Other versions need an entry in
+- Each binary is specific to one Nuke version. Versions not in the table above need an entry in
   `nuke_versions.json` and a rebuild against their DDImage and LibTorch. Nuke 13 and older are not supported.
 - With tiling, motion larger than the tile overlap near seams loses accuracy. For large plates,
   `process scale` 0.5 is usually better than tiles at scale 1.
